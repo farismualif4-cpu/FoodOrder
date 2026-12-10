@@ -7,6 +7,7 @@ import { CartProvider } from '../context/CartContext';
 import * as authService from '../services/auth.service';
 import * as cartService from '../services/cart.service';
 import * as categoryService from '../services/category.service';
+import * as dashboardService from '../services/dashboard.service';
 import * as menuService from '../services/menu.service';
 import * as orderService from '../services/order.service';
 import * as restaurantService from '../services/restaurant.service';
@@ -55,6 +56,40 @@ describe('Stage 2 Frontend Authentication & RBAC', () => {
       success: true,
       data: [],
       meta: { page: 1, limit: 10, total: 0, totalPages: 1 },
+    });
+    vi.spyOn(dashboardService, 'fetchOwnerDashboardStats').mockResolvedValue({
+      success: true,
+      data: {
+        period: '30d',
+        restaurants: [],
+        summary: {
+          totalRestaurants: 0,
+          totalOrders: 0,
+          paidOrdersCount: 0,
+          totalRevenue: 0,
+        },
+        ordersByStatus: {},
+        salesByDate: [],
+        topMenuItems: [],
+      },
+    });
+    vi.spyOn(dashboardService, 'fetchAdminDashboardStats').mockResolvedValue({
+      success: true,
+      data: {
+        period: '30d',
+        counts: {
+          customers: 0,
+          owners: 0,
+          admins: 1,
+          restaurants: 0,
+          totalOrders: 0,
+          successfulTransactions: 0,
+        },
+        revenue: { totalRevenue: 0, averageOrderValue: 0 },
+        ordersByStatus: {},
+        paymentsByStatus: {},
+        salesByDate: [],
+      },
     });
   });
 

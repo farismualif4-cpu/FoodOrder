@@ -31,50 +31,36 @@ describe('Stage 4 Shopping Cart & Order Management API', () => {
   let orderAId = '';
 
   beforeAll(async () => {
+    await prisma.$connect();
     const passwordHash = await bcrypt.hash('Password123!', 10);
 
-    const [customerA, customerB, ownerA, ownerB, admin] = await Promise.all([
-      prisma.user.create({
-        data: {
-          name: 'Stage4 Customer A',
-          email: `s4.custa.${unique}@foodorder.test`,
-          passwordHash,
-          role: ROLES.CUSTOMER,
-        },
-      }),
-      prisma.user.create({
-        data: {
-          name: 'Stage4 Customer B',
-          email: `s4.custb.${unique}@foodorder.test`,
-          passwordHash,
-          role: ROLES.CUSTOMER,
-        },
-      }),
-      prisma.user.create({
-        data: {
-          name: 'Stage4 Owner A',
-          email: `s4.ownera.${unique}@foodorder.test`,
-          passwordHash,
-          role: ROLES.RESTAURANT_OWNER,
-        },
-      }),
-      prisma.user.create({
-        data: {
-          name: 'Stage4 Owner B',
-          email: `s4.ownerb.${unique}@foodorder.test`,
-          passwordHash,
-          role: ROLES.RESTAURANT_OWNER,
-        },
-      }),
-      prisma.user.create({
-        data: {
-          name: 'Stage4 Admin',
-          email: `s4.admin.${unique}@foodorder.test`,
-          passwordHash,
-          role: ROLES.ADMIN,
-        },
-      }),
-    ]);
+    const emails = {
+      customerA: `s4.custa.${unique}@foodorder.test`,
+      customerB: `s4.custb.${unique}@foodorder.test`,
+      ownerA: `s4.ownera.${unique}@foodorder.test`,
+      ownerB: `s4.ownerb.${unique}@foodorder.test`,
+      admin: `s4.admin.${unique}@foodorder.test`,
+    };
+
+    await prisma.user.createMany({
+      data: [
+        { name: 'Stage4 Customer A', email: emails.customerA, passwordHash, role: ROLES.CUSTOMER },
+        { name: 'Stage4 Customer B', email: emails.customerB, passwordHash, role: ROLES.CUSTOMER },
+        { name: 'Stage4 Owner A', email: emails.ownerA, passwordHash, role: ROLES.RESTAURANT_OWNER },
+        { name: 'Stage4 Owner B', email: emails.ownerB, passwordHash, role: ROLES.RESTAURANT_OWNER },
+        { name: 'Stage4 Admin', email: emails.admin, passwordHash, role: ROLES.ADMIN },
+      ],
+    });
+
+    const users = await prisma.user.findMany({
+      where: { email: { in: Object.values(emails) } },
+    });
+    const byEmail = Object.fromEntries(users.map((u) => [u.email, u]));
+    const customerA = byEmail[emails.customerA];
+    const customerB = byEmail[emails.customerB];
+    const ownerA = byEmail[emails.ownerA];
+    const ownerB = byEmail[emails.ownerB];
+    const admin = byEmail[emails.admin];
 
     createdUserIds.push(customerA.id, customerB.id, ownerA.id, ownerB.id, admin.id);
 
@@ -93,36 +79,42 @@ describe('Stage 4 Shopping Cart & Order Management API', () => {
     categoryId = category.id;
     createdCategoryIds.push(categoryId);
 
-    const [restA, restB] = await Promise.all([
-      prisma.restaurant.create({
-        data: {
+    const slugA = `kitchen-a-${unique}`;
+    const slugB = `kitchen-b-${unique}`;
+    await prisma.restaurant.createMany({
+      data: [
+        {
           ownerId: ownerA.id,
           name: `Kitchen A ${unique}`,
-          slug: `kitchen-a-${unique}`,
+          slug: slugA,
           address: 'Jl. Kitchen A No. 1',
           deliveryFee: 10000,
           isOpen: true,
         },
-      }),
-      prisma.restaurant.create({
-        data: {
+        {
           ownerId: ownerB.id,
           name: `Kitchen B ${unique}`,
-          slug: `kitchen-b-${unique}`,
+          slug: slugB,
           address: 'Jl. Kitchen B No. 2',
           deliveryFee: 15000,
           isOpen: true,
         },
-      }),
-    ]);
+      ],
+    });
+
+    const rests = await prisma.restaurant.findMany({
+      where: { slug: { in: [slugA, slugB] } },
+    });
+    const restA = rests.find((r) => r.slug === slugA);
+    const restB = rests.find((r) => r.slug === slugB);
 
     restaurantAId = restA.id;
     restaurantBId = restB.id;
     createdRestaurantIds.push(restaurantAId, restaurantBId);
 
-    const [mA1, mA2, mUnavail, mB1] = await Promise.all([
-      prisma.menuItem.create({
-        data: {
+    await prisma.menuItem.createMany({
+      data: [
+        {
           restaurantId: restaurantAId,
           categoryId,
           name: 'Original Nasi Uduk',
@@ -130,9 +122,7 @@ describe('Stage 4 Shopping Cart & Order Management API', () => {
           stock: 10,
           isAvailable: true,
         },
-      }),
-      prisma.menuItem.create({
-        data: {
+        {
           restaurantId: restaurantAId,
           categoryId,
           name: 'Es Jeruk Segar',
@@ -140,9 +130,7 @@ describe('Stage 4 Shopping Cart & Order Management API', () => {
           stock: 5,
           isAvailable: true,
         },
-      }),
-      prisma.menuItem.create({
-        data: {
+        {
           restaurantId: restaurantAId,
           categoryId,
           name: 'Sold Out Special',
@@ -150,9 +138,7 @@ describe('Stage 4 Shopping Cart & Order Management API', () => {
           stock: 5,
           isAvailable: false,
         },
-      }),
-      prisma.menuItem.create({
-        data: {
+        {
           restaurantId: restaurantBId,
           categoryId,
           name: 'Burger B',
@@ -160,13 +146,16 @@ describe('Stage 4 Shopping Cart & Order Management API', () => {
           stock: 8,
           isAvailable: true,
         },
-      }),
-    ]);
+      ],
+    });
 
-    menuA1Id = mA1.id;
-    menuA2Id = mA2.id;
-    menuUnavailableId = mUnavail.id;
-    menuB1Id = mB1.id;
+    const createdMenus = await prisma.menuItem.findMany({
+      where: { restaurantId: { in: [restaurantAId, restaurantBId] } },
+    });
+    menuA1Id = createdMenus.find((m) => m.name === 'Original Nasi Uduk').id;
+    menuA2Id = createdMenus.find((m) => m.name === 'Es Jeruk Segar').id;
+    menuUnavailableId = createdMenus.find((m) => m.name === 'Sold Out Special').id;
+    menuB1Id = createdMenus.find((m) => m.name === 'Burger B').id;
     createdMenuIds.push(menuA1Id, menuA2Id, menuUnavailableId, menuB1Id);
   });
 

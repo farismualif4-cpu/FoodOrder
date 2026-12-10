@@ -5,6 +5,7 @@ import { ProtectedRoute } from './components/auth/ProtectedRoute';
 import { AppShell } from './components/layout/AppShell';
 import { AddMenuPage } from './pages/AddMenuPage';
 import { AdminCategoriesPage } from './pages/AdminCategoriesPage';
+import { AdminDashboardPage } from './pages/AdminDashboardPage';
 import { CartPage } from './pages/CartPage';
 import { CustomerOrdersPage } from './pages/CustomerOrdersPage';
 import { EditMenuPage } from './pages/EditMenuPage';
@@ -12,8 +13,12 @@ import { HomePage } from './pages/HomePage';
 import { LoginPage } from './pages/LoginPage';
 import { MenusPage } from './pages/MenusPage';
 import { OrderDetailPage } from './pages/OrderDetailPage';
+import { OwnerDashboardPage } from './pages/OwnerDashboardPage';
 import { OwnerOrdersPage } from './pages/OwnerOrdersPage';
 import { OwnerRestaurantsPage } from './pages/OwnerRestaurantsPage';
+import { PaymentHistoryPage } from './pages/PaymentHistoryPage';
+import { PaymentPage } from './pages/PaymentPage';
+import { PaymentResultPage } from './pages/PaymentResultPage';
 import { RegisterPage } from './pages/RegisterPage';
 import { RestaurantDetailPage } from './pages/RestaurantDetailPage';
 import { RestaurantsPage } from './pages/RestaurantsPage';
@@ -66,12 +71,36 @@ export function AppRoutes() {
             </ProtectedRoute>
           }
         />
+        <Route
+          path="/payments"
+          element={
+            <ProtectedRoute allowedRoles={[ROLES.CUSTOMER]}>
+              <PaymentHistoryPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/payments/checkout/:orderId"
+          element={
+            <ProtectedRoute allowedRoles={[ROLES.CUSTOMER]}>
+              <PaymentPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/payments/result/:paymentId"
+          element={
+            <ProtectedRoute allowedRoles={[ROLES.CUSTOMER]}>
+              <PaymentResultPage />
+            </ProtectedRoute>
+          }
+        />
 
         <Route
           path="/owner"
           element={
             <ProtectedRoute allowedRoles={[ROLES.RESTAURANT_OWNER, ROLES.ADMIN]}>
-              <OwnerRestaurantsPage />
+              <OwnerDashboardPage />
             </ProtectedRoute>
           }
         />
@@ -110,6 +139,14 @@ export function AppRoutes() {
 
         <Route
           path="/admin"
+          element={
+            <ProtectedRoute allowedRoles={[ROLES.ADMIN]}>
+              <AdminDashboardPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/admin/categories"
           element={
             <ProtectedRoute allowedRoles={[ROLES.ADMIN]}>
               <AdminCategoriesPage />

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Plus, ShieldCheck, Trash2 } from 'lucide-react';
+import { ArrowLeft, Plus, ShieldCheck, Trash2 } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import { Button } from '../components/common/Button';
 import { Card } from '../components/common/Card';
 import { EmptyState } from '../components/common/EmptyState';
@@ -81,12 +82,21 @@ export function AdminCategoriesPage() {
       />
 
       <section className="rounded-3xl bg-white p-6 shadow-sm ring-1 ring-orange-100">
-        <span className="inline-flex items-center gap-1.5 rounded-full bg-primary-light px-3 py-1 text-xs font-semibold text-primary-dark">
-          <ShieldCheck className="h-3.5 w-3.5" />
-          Admin Portal
-        </span>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-primary-light px-3 py-1 text-xs font-semibold text-primary-dark">
+            <ShieldCheck className="h-3.5 w-3.5" />
+            Admin Portal
+          </span>
+          <Link
+            to="/admin"
+            className="inline-flex items-center gap-1 text-xs font-semibold text-navy-muted hover:text-primary"
+          >
+            <ArrowLeft className="h-3.5 w-3.5" />
+            Back to Admin Dashboard
+          </Link>
+        </div>
         <h1 className="mt-2 text-2xl font-extrabold text-navy">
-          Admin Portal
+          Category Management
         </h1>
         <p className="mt-1 text-sm text-navy-muted">
           Manage food categories used across all partner restaurants.

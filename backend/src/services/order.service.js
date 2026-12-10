@@ -35,6 +35,7 @@ const ORDER_INCLUDE = {
   items: {
     orderBy: { createdAt: 'asc' },
   },
+  payment: true,
 };
 
 function formatOrder(order) {
@@ -53,6 +54,22 @@ function formatOrder(order) {
     updatedAt: order.updatedAt,
     ...(order.customer ? { customer: order.customer } : {}),
     ...(order.restaurant ? { restaurant: order.restaurant } : {}),
+    ...(order.payment !== undefined
+      ? {
+          payment: order.payment
+            ? {
+                id: order.payment.id,
+                orderId: order.payment.orderId,
+                amount: Number(order.payment.amount),
+                method: order.payment.method,
+                status: order.payment.status,
+                transactionRef: order.payment.transactionRef,
+                paidAt: order.payment.paidAt,
+                createdAt: order.payment.createdAt,
+              }
+            : null,
+        }
+      : {}),
     ...(order.items
       ? {
           items: order.items.map((item) => ({
@@ -347,6 +364,7 @@ async function updateOrderStatus(orderId, nextStatus, currentUser) {
       include: {
         restaurant: true,
         items: true,
+        payment: true,
       },
     });
 
@@ -380,6 +398,12 @@ async function updateOrderStatus(orderId, nextStatus, currentUser) {
             data: { stock: { increment: item.quantity } },
           });
         }
+      }
+      if (order.payment && order.payment.status === 'PAID') {
+        await tx.payment.update({
+          where: { id: order.payment.id },
+          data: { status: 'REFUNDED' },
+        });
       }
     }
 

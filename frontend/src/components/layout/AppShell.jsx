@@ -1,8 +1,10 @@
 import { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import {
+  BarChart3,
   BookOpen,
   ClipboardList,
+  CreditCard,
   LogIn,
   LogOut,
   Menu,
@@ -38,6 +40,18 @@ const portalNavItems = [
     roles: [ROLES.CUSTOMER],
   },
   {
+    label: 'Payment History',
+    to: '/payments',
+    icon: CreditCard,
+    roles: [ROLES.CUSTOMER],
+  },
+  {
+    label: 'Owner Dashboard',
+    to: '/owner',
+    icon: BarChart3,
+    roles: [ROLES.RESTAURANT_OWNER, ROLES.ADMIN],
+  },
+  {
     label: 'Manage Restaurants',
     to: '/owner/restaurants',
     icon: Store,
@@ -56,9 +70,15 @@ const portalNavItems = [
     roles: [ROLES.RESTAURANT_OWNER, ROLES.ADMIN],
   },
   {
-    label: 'Admin Portal',
+    label: 'Admin Dashboard',
     to: '/admin',
     icon: ShieldCheck,
+    roles: [ROLES.ADMIN],
+  },
+  {
+    label: 'Categories',
+    to: '/admin/categories',
+    icon: BookOpen,
     roles: [ROLES.ADMIN],
   },
 ];

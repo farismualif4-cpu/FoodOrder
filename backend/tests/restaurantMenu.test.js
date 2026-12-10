@@ -24,42 +24,33 @@ describe('Stage 3 Restaurant, Category & Menu Management API', () => {
   let menuItemId = '';
 
   beforeAll(async () => {
+    await prisma.$connect();
     const passwordHash = await bcrypt.hash('Password123!', 10);
 
-    const [customer, ownerA, ownerB, admin] = await Promise.all([
-      prisma.user.create({
-        data: {
-          name: 'Stage3 Customer',
-          email: `s3.cust.${unique}@foodorder.test`,
-          passwordHash,
-          role: ROLES.CUSTOMER,
-        },
-      }),
-      prisma.user.create({
-        data: {
-          name: 'Stage3 Owner A',
-          email: `s3.ownera.${unique}@foodorder.test`,
-          passwordHash,
-          role: ROLES.RESTAURANT_OWNER,
-        },
-      }),
-      prisma.user.create({
-        data: {
-          name: 'Stage3 Owner B',
-          email: `s3.ownerb.${unique}@foodorder.test`,
-          passwordHash,
-          role: ROLES.RESTAURANT_OWNER,
-        },
-      }),
-      prisma.user.create({
-        data: {
-          name: 'Stage3 Admin',
-          email: `s3.admin.${unique}@foodorder.test`,
-          passwordHash,
-          role: ROLES.ADMIN,
-        },
-      }),
-    ]);
+    const emails = {
+      customer: `s3.cust.${unique}@foodorder.test`,
+      ownerA: `s3.ownera.${unique}@foodorder.test`,
+      ownerB: `s3.ownerb.${unique}@foodorder.test`,
+      admin: `s3.admin.${unique}@foodorder.test`,
+    };
+
+    await prisma.user.createMany({
+      data: [
+        { name: 'Stage3 Customer', email: emails.customer, passwordHash, role: ROLES.CUSTOMER },
+        { name: 'Stage3 Owner A', email: emails.ownerA, passwordHash, role: ROLES.RESTAURANT_OWNER },
+        { name: 'Stage3 Owner B', email: emails.ownerB, passwordHash, role: ROLES.RESTAURANT_OWNER },
+        { name: 'Stage3 Admin', email: emails.admin, passwordHash, role: ROLES.ADMIN },
+      ],
+    });
+
+    const users = await prisma.user.findMany({
+      where: { email: { in: Object.values(emails) } },
+    });
+    const byEmail = Object.fromEntries(users.map((u) => [u.email, u]));
+    const customer = byEmail[emails.customer];
+    const ownerA = byEmail[emails.ownerA];
+    const ownerB = byEmail[emails.ownerB];
+    const admin = byEmail[emails.admin];
 
     createdUserIds.push(customer.id, ownerA.id, ownerB.id, admin.id);
 

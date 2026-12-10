@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { ArrowLeft, MapPin, ReceiptText, Store } from 'lucide-react';
+import { ArrowLeft, CreditCard, MapPin, ReceiptText, Store } from 'lucide-react';
 import { Button } from '../components/common/Button';
 import { Card } from '../components/common/Card';
 import { ErrorState } from '../components/common/ErrorState';
 import { LoadingSkeleton } from '../components/common/LoadingSkeleton';
 import { Toast } from '../components/common/Toast';
 import { OrderStatusBadge } from '../components/order/OrderStatusBadge';
+import { PaymentStatusBadge } from '../components/payment/PaymentStatusBadge';
 import { useAuth } from '../hooks/useAuth';
 import {
   cancelOrderRequest,
@@ -14,6 +15,7 @@ import {
   updateOrderStatus,
 } from '../services/order.service';
 import { formatCurrency } from '../utils/formatters';
+import { formatPaymentMethod } from '../utils/paymentStatus';
 import { normalizeRole, ROLES } from '../utils/roles';
 
 const OWNER_NEXT_ACTIONS = {
@@ -223,6 +225,43 @@ export function OrderDetailPage() {
               {formatCurrency(order.totalAmount)}
             </span>
           </div>
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-orange-100 bg-cream/60 p-4 text-sm">
+          <div className="space-y-1">
+            <div className="flex items-center gap-2">
+              <CreditCard className="h-4 w-4 text-primary" />
+              <span className="font-bold text-navy">Payment Status</span>
+              <PaymentStatusBadge status={order.payment?.status} />
+            </div>
+            {order.payment && (
+              <p className="text-xs text-navy-muted">
+                {formatPaymentMethod(order.payment.method)} · Ref:{' '}
+                <span className="font-mono font-semibold text-navy">
+                  {order.payment.transactionRef || '-'}
+                </span>
+              </p>
+            )}
+          </div>
+
+          {role === ROLES.CUSTOMER &&
+            order.status !== 'CANCELLED' &&
+            order.payment?.status !== 'PAID' && (
+              <Link to={`/payments/checkout/${order.id}`}>
+                <Button className="px-4 py-2 text-xs">
+                  <CreditCard className="h-3.5 w-3.5" />
+                  {order.payment?.status === 'FAILED' ? 'Retry Payment' : 'Pay Now'}
+                </Button>
+              </Link>
+            )}
+
+          {order.payment?.id && order.payment?.status === 'PAID' && (
+            <Link to={`/payments/result/${order.payment.id}`}>
+              <Button variant="secondary" className="px-4 py-2 text-xs">
+                View Receipt
+              </Button>
+            </Link>
+          )}
         </div>
 
         {role === ROLES.CUSTOMER && order.status === 'PENDING' && (

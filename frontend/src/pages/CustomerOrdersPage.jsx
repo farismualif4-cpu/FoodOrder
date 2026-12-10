@@ -8,6 +8,7 @@ import { ErrorState } from '../components/common/ErrorState';
 import { LoadingSkeleton } from '../components/common/LoadingSkeleton';
 import { Pagination } from '../components/common/Pagination';
 import { OrderStatusBadge } from '../components/order/OrderStatusBadge';
+import { PaymentStatusBadge } from '../components/payment/PaymentStatusBadge';
 import { fetchMyOrders } from '../services/order.service';
 import { formatCurrency } from '../utils/formatters';
 
@@ -117,6 +118,7 @@ export function CustomerOrdersPage() {
                       {order.orderNumber}
                     </span>
                     <OrderStatusBadge status={order.status} />
+                    <PaymentStatusBadge status={order.payment?.status} />
                   </div>
                   <p className="text-sm font-semibold text-primary-dark">
                     {order.restaurant?.name}
@@ -135,6 +137,11 @@ export function CustomerOrdersPage() {
                       {formatCurrency(order.totalAmount)}
                     </p>
                   </div>
+                  {order.status !== 'CANCELLED' && order.payment?.status !== 'PAID' && (
+                    <Link to={`/payments/checkout/${order.id}`}>
+                      <Button className="px-3.5 py-2 text-xs">Pay Now</Button>
+                    </Link>
+                  )}
                   <Link to={`/orders/${order.id}`}>
                     <Button variant="secondary" className="px-3.5 py-2 text-xs">
                       <Eye className="h-3.5 w-3.5" />
