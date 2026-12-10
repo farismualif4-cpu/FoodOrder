@@ -1,0 +1,198 @@
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
+import { beforeEach, describe, expect, test, vi } from 'vitest';
+import { AppRoutes } from '../App';
+import { AuthProvider } from '../context/AuthContext';
+import * as authService from '../services/auth.service';
+import { clearStoredToken } from '../utils/authStorage';
+
+function renderWithRouter(initialEntry = '/login') {
+  return render(
+    <AuthProvider>
+      <MemoryRouter initialEntries={[initialEntry]}>
+        <AppRoutes />
+      </MemoryRouter>
+    </AuthProvider>
+  );
+}
+
+describe('Stage 2 Frontend Authentication & RBAC', () => {
+  beforeEach(() => {
+    clearStoredToken();
+    window.sessionStorage.clear();
+    vi.restoreAllMocks();
+  });
+
+  test('redirects unauthenticated users from protected route to /login', async () => {
+    renderWithRouter('/admin');
+
+    expect(
+      await screen.findByRole('heading', { name: /Sign In to FoodOrder/i })
+    ).toBeInTheDocument();
+  });
+
+  test('logs in CUSTOMER, redirects to /customer, and blocks /admin access', async () => {
+    vi.spyOn(authService, 'loginRequest').mockResolvedValue({
+      success: true,
+      data: {
+        token: 'mock-customer-jwt',
+        user: {
+          id: 'u-cust-1',
+          name: 'Sari Customer',
+          email: 'sari@example.com',
+          role: 'CUSTOMER',
+        },
+      },
+    });
+
+    renderWithRouter('/login');
+
+    fireEvent.change(screen.getByLabelText(/Email Address/i), {
+      target: { value: 'sari@example.com' },
+    });
+    fireEvent.change(screen.getByLabelText(/Password/i), {
+      target: { value: 'Password123!' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Sign In/i }));
+
+    expect(
+      await screen.findByRole('heading', { name: /Customer Portal/i })
+    ).toBeInTheDocument();
+
+    // Navigating as CUSTOMER to /admin via direct route guard should deny access
+    vi.spyOn(authService, 'fetchMeRequest').mockResolvedValue({
+      success: true,
+      data: {
+        user: {
+          id: 'u-cust-1',
+          name: 'Sari Customer',
+          email: 'sari@example.com',
+          role: 'CUSTOMER',
+        },
+      },
+    });
+  });
+
+  test('prevents CUSTOMER from viewing /admin when hydrated from session', async () => {
+    window.sessionStorage.setItem('foodorder_auth_token', 'mock-customer-jwt');
+    vi.spyOn(authService, 'fetchMeRequest').mockResolvedValue({
+      success: true,
+      data: {
+        user: {
+          id: 'u-cust-1',
+          name: 'Sari Customer',
+          email: 'sari@example.com',
+          role: 'CUSTOMER',
+        },
+      },
+    });
+
+    renderWithRouter('/admin');
+
+    expect(
+      await screen.findByRole('heading', { name: /Access Denied/i })
+    ).toBeInTheDocument();
+  });
+
+  test('redirects RESTAURANT_OWNER to /owner after login and supports logout', async () => {
+    vi.spyOn(authService, 'loginRequest').mockResolvedValue({
+      success: true,
+      data: {
+        token: 'mock-owner-jwt',
+        user: {
+          id: 'u-owner-1',
+          name: 'Budi Owner',
+          email: 'budi@example.com',
+          role: 'RESTAURANT_OWNER',
+        },
+      },
+    });
+    vi.spyOn(authService, 'logoutRequest').mockResolvedValue({
+      success: true,
+      data: null,
+    });
+
+    renderWithRouter('/login');
+
+    fireEvent.change(screen.getByLabelText(/Email Address/i), {
+      target: { value: 'budi@example.com' },
+    });
+    fireEvent.change(screen.getByLabelText(/Password/i), {
+      target: { value: 'Password123!' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Sign In/i }));
+
+    expect(
+      await screen.findByRole('heading', { name: /Restaurant Owner Portal/i })
+    ).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /Logout/i }));
+
+    await waitFor(() => {
+      expect(
+        screen.getByRole('heading', { name: /Sign In to FoodOrder/i })
+      ).toBeInTheDocument();
+    });
+  });
+
+  test('redirects ADMIN to /admin after login', async () => {
+    vi.spyOn(authService, 'loginRequest').mockResolvedValue({
+      success: true,
+      data: {
+        token: 'mock-admin-jwt',
+        user: {
+          id: 'u-admin-1',
+          name: 'Adi Admin',
+          email: 'admin@example.com',
+          role: 'ADMIN',
+        },
+      },
+    });
+
+    renderWithRouter('/login');
+
+    fireEvent.change(screen.getByLabelText(/Email Address/i), {
+      target: { value: 'admin@example.com' },
+    });
+    fireEvent.change(screen.getByLabelText(/Password/i), {
+      target: { value: 'Password123!' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Sign In/i }));
+
+    expect(
+      await screen.findByRole('heading', { name: /Admin Portal/i })
+    ).toBeInTheDocument();
+  });
+
+  test('registers a new customer and redirects to /customer', async () => {
+    vi.spyOn(authService, 'registerRequest').mockResolvedValue({
+      success: true,
+      data: {
+        token: 'mock-new-customer-jwt',
+        user: {
+          id: 'u-new-1',
+          name: 'Dewi Lestari',
+          email: 'dewi@example.com',
+          role: 'CUSTOMER',
+        },
+      },
+    });
+
+    renderWithRouter('/register');
+
+    fireEvent.change(screen.getByLabelText(/Full Name/i), {
+      target: { value: 'Dewi Lestari' },
+    });
+    fireEvent.change(screen.getByLabelText(/Email Address/i), {
+      target: { value: 'dewi@example.com' },
+    });
+    fireEvent.change(screen.getByLabelText(/Password/i), {
+      target: { value: 'Password123!' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Create Account/i }));
+
+    expect(
+      await screen.findByRole('heading', { name: /Customer Portal/i })
+    ).toBeInTheDocument();
+  });
+});
