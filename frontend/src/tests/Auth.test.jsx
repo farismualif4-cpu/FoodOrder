@@ -3,18 +3,23 @@ import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { AppRoutes } from '../App';
 import { AuthProvider } from '../context/AuthContext';
+import { CartProvider } from '../context/CartContext';
 import * as authService from '../services/auth.service';
+import * as cartService from '../services/cart.service';
 import * as categoryService from '../services/category.service';
 import * as menuService from '../services/menu.service';
+import * as orderService from '../services/order.service';
 import * as restaurantService from '../services/restaurant.service';
 import { clearStoredToken } from '../utils/authStorage';
 
 function renderWithRouter(initialEntry = '/login') {
   return render(
     <AuthProvider>
-      <MemoryRouter initialEntries={[initialEntry]}>
-        <AppRoutes />
-      </MemoryRouter>
+      <CartProvider>
+        <MemoryRouter initialEntries={[initialEntry]}>
+          <AppRoutes />
+        </MemoryRouter>
+      </CartProvider>
     </AuthProvider>
   );
 }
@@ -35,6 +40,21 @@ describe('Stage 2 Frontend Authentication & RBAC', () => {
     vi.spyOn(categoryService, 'fetchCategories').mockResolvedValue({
       success: true,
       data: [],
+    });
+    vi.spyOn(cartService, 'fetchCart').mockResolvedValue({
+      success: true,
+      data: {
+        items: [],
+        itemCount: 0,
+        subtotal: 0,
+        deliveryFee: 0,
+        totalAmount: 0,
+      },
+    });
+    vi.spyOn(orderService, 'fetchMyOrders').mockResolvedValue({
+      success: true,
+      data: [],
+      meta: { page: 1, limit: 10, total: 0, totalPages: 1 },
     });
   });
 

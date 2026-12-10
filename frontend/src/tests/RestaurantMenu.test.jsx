@@ -3,7 +3,9 @@ import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { AppRoutes } from '../App';
 import { AuthProvider } from '../context/AuthContext';
+import { CartProvider } from '../context/CartContext';
 import * as authService from '../services/auth.service';
+import * as cartService from '../services/cart.service';
 import * as categoryService from '../services/category.service';
 import * as menuService from '../services/menu.service';
 import * as restaurantService from '../services/restaurant.service';
@@ -12,9 +14,11 @@ import { clearStoredToken } from '../utils/authStorage';
 function renderAt(route) {
   return render(
     <AuthProvider>
-      <MemoryRouter initialEntries={[route]}>
-        <AppRoutes />
-      </MemoryRouter>
+      <CartProvider>
+        <MemoryRouter initialEntries={[route]}>
+          <AppRoutes />
+        </MemoryRouter>
+      </CartProvider>
     </AuthProvider>
   );
 }
@@ -24,6 +28,16 @@ describe('Stage 3 Frontend Restaurant & Menu Management', () => {
     clearStoredToken();
     window.sessionStorage.clear();
     vi.restoreAllMocks();
+    vi.spyOn(cartService, 'fetchCart').mockResolvedValue({
+      success: true,
+      data: {
+        items: [],
+        itemCount: 0,
+        subtotal: 0,
+        deliveryFee: 0,
+        totalAmount: 0,
+      },
+    });
   });
 
   test('renders loading skeleton, error state, and restaurant listing', async () => {

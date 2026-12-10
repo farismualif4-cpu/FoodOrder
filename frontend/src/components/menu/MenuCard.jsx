@@ -1,8 +1,14 @@
 import { Link } from 'react-router-dom';
-import { Package, Store, UtensilsCrossed } from 'lucide-react';
+import { Package, ShoppingCart, Store, UtensilsCrossed } from 'lucide-react';
 import { formatCurrency } from '../../utils/formatters';
+import { Button } from '../common/Button';
 
-export function MenuCard({ item, showRestaurant = true }) {
+export function MenuCard({
+  item,
+  showRestaurant = true,
+  onAddToCart,
+  adding = false,
+}) {
   const inStock = item.isAvailable && item.stock > 0;
 
   return (
@@ -52,22 +58,35 @@ export function MenuCard({ item, showRestaurant = true }) {
           )}
         </div>
 
-        <div className="mt-4 flex items-center justify-between border-t border-orange-50 pt-3 text-xs text-navy-muted">
-          {showRestaurant && item.restaurant ? (
-            <Link
-              to={`/restaurants/${item.restaurant.id}`}
-              className="inline-flex items-center gap-1 font-semibold text-navy hover:text-primary"
+        <div className="mt-4 space-y-3 border-t border-orange-50 pt-3">
+          <div className="flex items-center justify-between text-xs text-navy-muted">
+            {showRestaurant && item.restaurant ? (
+              <Link
+                to={`/restaurants/${item.restaurant.id}`}
+                className="inline-flex items-center gap-1 font-semibold text-navy hover:text-primary"
+              >
+                <Store className="h-3.5 w-3.5 text-primary" />
+                <span className="max-w-[140px] truncate">{item.restaurant.name}</span>
+              </Link>
+            ) : (
+              <span />
+            )}
+            <span className="inline-flex items-center gap-1">
+              <Package className="h-3.5 w-3.5 text-primary" />
+              Stock: {item.stock}
+            </span>
+          </div>
+
+          {onAddToCart && (
+            <Button
+              disabled={!inStock || adding}
+              onClick={() => onAddToCart(item)}
+              className="w-full py-2 text-xs"
             >
-              <Store className="h-3.5 w-3.5 text-primary" />
-              <span className="truncate max-w-[140px]">{item.restaurant.name}</span>
-            </Link>
-          ) : (
-            <span />
+              <ShoppingCart className="h-3.5 w-3.5" />
+              {!inStock ? 'Out of Stock' : adding ? 'Adding...' : 'Add to Cart'}
+            </Button>
           )}
-          <span className="inline-flex items-center gap-1">
-            <Package className="h-3.5 w-3.5 text-primary" />
-            Stock: {item.stock}
-          </span>
         </div>
       </div>
     </div>

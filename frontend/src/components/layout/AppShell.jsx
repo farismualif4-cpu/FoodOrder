@@ -2,17 +2,21 @@ import { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import {
   BookOpen,
+  ClipboardList,
   LogIn,
   LogOut,
   Menu,
   PlusCircle,
+  ReceiptText,
   ShieldCheck,
+  ShoppingCart,
   Store,
   UserPlus,
   UtensilsCrossed,
   X,
 } from 'lucide-react';
 import { useAuth } from '../../hooks/useAuth';
+import { useCart } from '../../hooks/useCart';
 import { formatRoleLabel, normalizeRole, ROLES } from '../../utils/roles';
 import { Button } from '../common/Button';
 
@@ -21,15 +25,28 @@ const portalNavItems = [
   { label: 'Restaurants', to: '/restaurants', icon: Store, roles: null },
   { label: 'Browse Menus', to: '/menus', icon: BookOpen, roles: null },
   {
-    label: 'Customer Portal',
-    to: '/customer',
-    icon: UtensilsCrossed,
-    roles: [ROLES.CUSTOMER, ROLES.ADMIN],
+    label: 'Shopping Cart',
+    to: '/cart',
+    icon: ShoppingCart,
+    roles: [ROLES.CUSTOMER],
+    showCartCount: true,
+  },
+  {
+    label: 'My Orders',
+    to: '/orders',
+    icon: ReceiptText,
+    roles: [ROLES.CUSTOMER],
   },
   {
     label: 'Manage Restaurants',
     to: '/owner/restaurants',
     icon: Store,
+    roles: [ROLES.RESTAURANT_OWNER, ROLES.ADMIN],
+  },
+  {
+    label: 'Incoming Orders',
+    to: '/owner/orders',
+    icon: ClipboardList,
     roles: [ROLES.RESTAURANT_OWNER, ROLES.ADMIN],
   },
   {
@@ -51,6 +68,7 @@ export function AppShell({ children }) {
   const location = useLocation();
   const navigate = useNavigate();
   const { user, isAuthenticated, logout } = useAuth();
+  const { itemCount } = useCart();
 
   const currentRole = normalizeRole(user?.role);
 
@@ -76,14 +94,30 @@ export function AppShell({ children }) {
           </span>
           <span>FoodOrder</span>
         </Link>
-        <button
-          type="button"
-          onClick={() => setSidebarOpen((prev) => !prev)}
-          aria-label="Toggle navigation"
-          className="rounded-xl p-2 text-navy hover:bg-cream-dark"
-        >
-          {sidebarOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
-        </button>
+        <div className="flex items-center gap-2">
+          {isAuthenticated && currentRole === ROLES.CUSTOMER && (
+            <Link
+              to="/cart"
+              aria-label="Mobile Cart"
+              className="relative rounded-xl p-2 text-navy hover:bg-cream-dark"
+            >
+              <ShoppingCart className="h-5 w-5" />
+              {itemCount > 0 && (
+                <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-[1rem] items-center justify-center rounded-full bg-primary px-1 text-[10px] font-bold text-white">
+                  {itemCount}
+                </span>
+              )}
+            </Link>
+          )}
+          <button
+            type="button"
+            onClick={() => setSidebarOpen((prev) => !prev)}
+            aria-label="Toggle navigation"
+            className="rounded-xl p-2 text-navy hover:bg-cream-dark"
+          >
+            {sidebarOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+          </button>
+        </div>
       </header>
 
       <div className="mx-auto flex max-w-7xl">
@@ -104,7 +138,7 @@ export function AppShell({ children }) {
                     FoodOrder
                   </span>
                   <span className="block text-xs font-medium text-navy-muted">
-                    Restaurants & Menus
+                    Cart & Order Flow
                   </span>
                 </div>
               </Link>
@@ -118,14 +152,27 @@ export function AppShell({ children }) {
                       key={item.to}
                       to={item.to}
                       onClick={() => setSidebarOpen(false)}
-                      className={`flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-semibold transition-colors ${
+                      className={`flex items-center justify-between gap-2 rounded-xl px-3.5 py-2.5 text-sm font-semibold transition-colors ${
                         active
                           ? 'bg-primary text-white shadow-sm'
                           : 'text-navy-muted hover:bg-primary-light/60 hover:text-navy'
                       }`}
                     >
-                      <Icon className="h-4 w-4" />
-                      <span>{item.label}</span>
+                      <span className="flex items-center gap-3">
+                        <Icon className="h-4 w-4" />
+                        <span>{item.label}</span>
+                      </span>
+                      {item.showCartCount && itemCount > 0 && (
+                        <span
+                          className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${
+                            active
+                              ? 'bg-white text-primary-dark'
+                              : 'bg-primary-light text-primary-dark'
+                          }`}
+                        >
+                          {itemCount}
+                        </span>
+                      )}
                     </Link>
                   );
                 })}

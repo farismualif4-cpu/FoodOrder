@@ -1,14 +1,24 @@
 import { useCallback, useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { Search, UtensilsCrossed } from 'lucide-react';
+import { Button } from '../components/common/Button';
 import { EmptyState } from '../components/common/EmptyState';
 import { ErrorState } from '../components/common/ErrorState';
 import { LoadingSkeleton } from '../components/common/LoadingSkeleton';
 import { Pagination } from '../components/common/Pagination';
+import { Toast } from '../components/common/Toast';
 import { MenuCard } from '../components/menu/MenuCard';
+import { useAuth } from '../hooks/useAuth';
+import { useCart } from '../hooks/useCart';
 import { fetchCategories } from '../services/category.service';
 import { fetchMenus } from '../services/menu.service';
+import { normalizeRole, ROLES } from '../utils/roles';
 
 export function MenusPage() {
+  const navigate = useNavigate();
+  const { isAuthenticated, user } = useAuth();
+  const { addItem } = useCart();
+
   const [menus, setMenus] = useState([]);
   const [categories, setCategories] = useState([]);
   const [meta, setMeta] = useState({ page: 1, limit: 9, total: 0, totalPages: 1 });
@@ -19,6 +29,11 @@ export function MenusPage() {
   const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [addingId, setAddingId] = useState(null);
+  const [replacePromptItem, setReplacePromptItem] = useState(null);
+  const [toast, setToast] = useState({ message: '', type: 'info' });
+
+  const isCustomer = !isAuthenticated || normalizeRole(user?.role) === ROLES.CUSTOMER;
 
   useEffect(() => {
     fetchCategories({ limit: 100 })
@@ -56,8 +71,66 @@ export function MenusPage() {
     setSearch(searchInput.trim());
   }
 
+  async function handleAddToCart(item, replaceCart = false) {
+    if (!isAuthenticated) {
+      navigate('/login');
+      return;
+    }
+
+    setAddingId(item.id);
+    try {
+      await addItem({ menuItemId: item.id, quantity: 1, replaceCart });
+      setReplacePromptItem(null);
+      setToast({ message: `Added ${item.name} to cart.`, type: 'success' });
+    } catch (err) {
+      if (err.code === 'DIFFERENT_RESTAURANT') {
+        setReplacePromptItem(item);
+      } else {
+        setToast({
+          message: err.message || 'Unable to add item to cart.',
+          type: 'error',
+        });
+      }
+    } finally {
+      setAddingId(null);
+    }
+  }
+
   return (
     <div className="space-y-6">
+      <Toast
+        message={toast.message}
+        type={toast.type}
+        onClose={() => setToast({ message: '', type: 'info' })}
+      />
+
+      {replacePromptItem && (
+        <div
+          role="alert"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-orange-200 bg-white p-4 shadow-sm"
+        >
+          <p className="text-sm font-medium text-navy">
+            Your cart contains items from another restaurant. Replace cart with{' '}
+            <span className="font-bold">{replacePromptItem.name}</span>?
+          </p>
+          <div className="flex gap-2">
+            <Button
+              variant="secondary"
+              onClick={() => setReplacePromptItem(null)}
+              className="px-3 py-1.5 text-xs"
+            >
+              Keep Current Cart
+            </Button>
+            <Button
+              onClick={() => handleAddToCart(replacePromptItem, true)}
+              className="px-3 py-1.5 text-xs"
+            >
+              Replace Cart
+            </Button>
+          </div>
+        </div>
+      )}
+
       <section className="rounded-3xl bg-white p-6 shadow-sm ring-1 ring-orange-100">
         <span className="inline-flex items-center gap-1.5 rounded-full bg-primary-light px-3 py-1 text-xs font-semibold text-primary-dark">
           <UtensilsCrossed className="h-3.5 w-3.5" />
@@ -147,7 +220,12 @@ export function MenusPage() {
         <>
           <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
             {menus.map((item) => (
-              <MenuCard key={item.id} item={item} />
+              <MenuCard
+                key={item.id}
+                item={item}
+                onAddToCart={isCustomer ? (m) => handleAddToCart(m) : undefined}
+                adding={addingId === item.id}
+              />
             ))}
           </div>
 

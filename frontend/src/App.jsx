@@ -1,29 +1,24 @@
 import { BrowserRouter, Route, Routes } from 'react-router-dom';
 import { AuthProvider } from './context/AuthContext';
+import { CartProvider } from './context/CartContext';
 import { ProtectedRoute } from './components/auth/ProtectedRoute';
 import { AppShell } from './components/layout/AppShell';
-import { EmptyState } from './components/common/EmptyState';
 import { AddMenuPage } from './pages/AddMenuPage';
 import { AdminCategoriesPage } from './pages/AdminCategoriesPage';
+import { CartPage } from './pages/CartPage';
+import { CustomerOrdersPage } from './pages/CustomerOrdersPage';
 import { EditMenuPage } from './pages/EditMenuPage';
 import { HomePage } from './pages/HomePage';
 import { LoginPage } from './pages/LoginPage';
 import { MenusPage } from './pages/MenusPage';
+import { OrderDetailPage } from './pages/OrderDetailPage';
+import { OwnerOrdersPage } from './pages/OwnerOrdersPage';
 import { OwnerRestaurantsPage } from './pages/OwnerRestaurantsPage';
 import { RegisterPage } from './pages/RegisterPage';
 import { RestaurantDetailPage } from './pages/RestaurantDetailPage';
 import { RestaurantsPage } from './pages/RestaurantsPage';
 import { UnauthorizedPage } from './pages/UnauthorizedPage';
 import { ROLES } from './utils/roles';
-
-function CustomerPortalPlaceholder() {
-  return (
-    <EmptyState
-      title="Customer Portal"
-      description="Browse restaurants and menus now; cart and checkout arrive in Stage 4."
-    />
-  );
-}
 
 export function AppRoutes() {
   return (
@@ -41,7 +36,33 @@ export function AppRoutes() {
           path="/customer"
           element={
             <ProtectedRoute allowedRoles={[ROLES.CUSTOMER, ROLES.ADMIN]}>
-              <CustomerPortalPlaceholder />
+              <CustomerOrdersPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/cart"
+          element={
+            <ProtectedRoute allowedRoles={[ROLES.CUSTOMER]}>
+              <CartPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/orders"
+          element={
+            <ProtectedRoute allowedRoles={[ROLES.CUSTOMER]}>
+              <CustomerOrdersPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/orders/:id"
+          element={
+            <ProtectedRoute
+              allowedRoles={[ROLES.CUSTOMER, ROLES.RESTAURANT_OWNER, ROLES.ADMIN]}
+            >
+              <OrderDetailPage />
             </ProtectedRoute>
           }
         />
@@ -59,6 +80,14 @@ export function AppRoutes() {
           element={
             <ProtectedRoute allowedRoles={[ROLES.RESTAURANT_OWNER, ROLES.ADMIN]}>
               <OwnerRestaurantsPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/owner/orders"
+          element={
+            <ProtectedRoute allowedRoles={[ROLES.RESTAURANT_OWNER, ROLES.ADMIN]}>
+              <OwnerOrdersPage />
             </ProtectedRoute>
           }
         />
@@ -95,9 +124,11 @@ export function AppRoutes() {
 export function App() {
   return (
     <AuthProvider>
-      <BrowserRouter>
-        <AppRoutes />
-      </BrowserRouter>
+      <CartProvider>
+        <BrowserRouter>
+          <AppRoutes />
+        </BrowserRouter>
+      </CartProvider>
     </AuthProvider>
   );
 }
