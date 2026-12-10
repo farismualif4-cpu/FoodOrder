@@ -4,6 +4,9 @@ import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { AppRoutes } from '../App';
 import { AuthProvider } from '../context/AuthContext';
 import * as authService from '../services/auth.service';
+import * as categoryService from '../services/category.service';
+import * as menuService from '../services/menu.service';
+import * as restaurantService from '../services/restaurant.service';
 import { clearStoredToken } from '../utils/authStorage';
 
 function renderWithRouter(initialEntry = '/login') {
@@ -21,6 +24,18 @@ describe('Stage 2 Frontend Authentication & RBAC', () => {
     clearStoredToken();
     window.sessionStorage.clear();
     vi.restoreAllMocks();
+    vi.spyOn(restaurantService, 'fetchMyRestaurants').mockResolvedValue({
+      success: true,
+      data: [],
+    });
+    vi.spyOn(menuService, 'fetchMyMenus').mockResolvedValue({
+      success: true,
+      data: [],
+    });
+    vi.spyOn(categoryService, 'fetchCategories').mockResolvedValue({
+      success: true,
+      data: [],
+    });
   });
 
   test('redirects unauthenticated users from protected route to /login', async () => {

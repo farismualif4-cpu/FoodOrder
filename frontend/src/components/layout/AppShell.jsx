@@ -1,9 +1,11 @@
 import { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import {
+  BookOpen,
   LogIn,
   LogOut,
   Menu,
+  PlusCircle,
   ShieldCheck,
   Store,
   UserPlus,
@@ -16,6 +18,8 @@ import { Button } from '../common/Button';
 
 const portalNavItems = [
   { label: 'Overview', to: '/', icon: UtensilsCrossed, roles: null },
+  { label: 'Restaurants', to: '/restaurants', icon: Store, roles: null },
+  { label: 'Browse Menus', to: '/menus', icon: BookOpen, roles: null },
   {
     label: 'Customer Portal',
     to: '/customer',
@@ -23,9 +27,15 @@ const portalNavItems = [
     roles: [ROLES.CUSTOMER, ROLES.ADMIN],
   },
   {
-    label: 'Owner Portal',
-    to: '/owner',
+    label: 'Manage Restaurants',
+    to: '/owner/restaurants',
     icon: Store,
+    roles: [ROLES.RESTAURANT_OWNER, ROLES.ADMIN],
+  },
+  {
+    label: 'Add Menu Item',
+    to: '/owner/menus/new',
+    icon: PlusCircle,
     roles: [ROLES.RESTAURANT_OWNER, ROLES.ADMIN],
   },
   {
@@ -94,7 +104,7 @@ export function AppShell({ children }) {
                     FoodOrder
                   </span>
                   <span className="block text-xs font-medium text-navy-muted">
-                    Stage 2 Auth & RBAC
+                    Restaurants & Menus
                   </span>
                 </div>
               </Link>

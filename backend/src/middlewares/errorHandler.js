@@ -1,4 +1,5 @@
 const { ZodError } = require('zod');
+const multer = require('multer');
 const env = require('../config/env');
 
 function formatZodError(error) {
@@ -14,7 +15,14 @@ function errorHandler(err, _req, res, _next) {
   let message = err.message || 'Internal server error';
   let details = err.details || null;
 
-  if (err instanceof ZodError) {
+  if (err instanceof multer.MulterError) {
+    statusCode = 400;
+    code = err.code === 'LIMIT_FILE_SIZE' ? 'FILE_TOO_LARGE' : 'FILE_UPLOAD_ERROR';
+    message =
+      err.code === 'LIMIT_FILE_SIZE'
+        ? 'Uploaded image must not exceed 5MB'
+        : err.message;
+  } else if (err instanceof ZodError) {
     statusCode = 400;
     code = 'VALIDATION_ERROR';
     message = 'Request validation failed';
