@@ -359,6 +359,49 @@ describe('Stage 3 Restaurant, Category & Menu Management API', () => {
     uploadSpy.mockRestore();
   });
 
+  test('Public endpoints hide deactivated restaurants, menus, and inactive categories', async () => {
+    const inactiveCat = await prisma.category.create({
+      data: {
+        name: `Hidden Cat ${unique}`,
+        slug: `hidden-cat-${unique}`,
+        isActive: false,
+      },
+    });
+    createdCategoryIds.push(inactiveCat.id);
+
+    const publicCats = await request(app).get('/api/v1/categories?includeInactive=true');
+    expect(publicCats.statusCode).toBe(200);
+    expect(publicCats.body.data.some((c) => c.id === inactiveCat.id)).toBe(false);
+
+    const adminCats = await request(app)
+      .get('/api/v1/categories?includeInactive=true')
+      .set('Authorization', `Bearer ${adminToken}`);
+    expect(adminCats.statusCode).toBe(200);
+    expect(adminCats.body.data.some((c) => c.id === inactiveCat.id)).toBe(true);
+
+    // Deactivate restaurant temporarily and verify public 404 vs admin 200
+    await prisma.restaurant.update({
+      where: { id: restaurantAId },
+      data: { isActive: false },
+    });
+
+    const publicRest = await request(app).get(`/api/v1/restaurants/${restaurantAId}`);
+    expect(publicRest.statusCode).toBe(404);
+
+    const publicMenu = await request(app).get(`/api/v1/menus/${menuItemId}`);
+    expect(publicMenu.statusCode).toBe(404);
+
+    const adminRest = await request(app)
+      .get(`/api/v1/restaurants/${restaurantAId}`)
+      .set('Authorization', `Bearer ${adminToken}`);
+    expect(adminRest.statusCode).toBe(200);
+
+    await prisma.restaurant.update({
+      where: { id: restaurantAId },
+      data: { isActive: true },
+    });
+  });
+
   test('Delete menu item and restaurant cleanup with ownership', async () => {
     const ownerBDelete = await request(app)
       .delete(`/api/v1/menus/${menuItemId}`)

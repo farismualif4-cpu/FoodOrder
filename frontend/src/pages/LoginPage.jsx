@@ -1,13 +1,35 @@
 import { useState } from 'react';
-import { Link, Navigate, useNavigate } from 'react-router-dom';
+import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { Lock, LogIn, Mail } from 'lucide-react';
 import { Button } from '../components/common/Button';
 import { Card } from '../components/common/Card';
 import { useAuth } from '../hooks/useAuth';
-import { getDashboardPathByRole } from '../utils/roles';
+import { getDashboardPathByRole, normalizeRole, ROLES } from '../utils/roles';
+
+function isPathAllowedForRole(pathname, role) {
+  if (!pathname || pathname === '/login' || pathname === '/register') {
+    return false;
+  }
+  const normalized = normalizeRole(role);
+  if (pathname.startsWith('/admin')) {
+    return normalized === ROLES.ADMIN;
+  }
+  if (pathname.startsWith('/owner')) {
+    return normalized === ROLES.RESTAURANT_OWNER || normalized === ROLES.ADMIN;
+  }
+  if (
+    pathname === '/cart' ||
+    pathname === '/orders' ||
+    pathname.startsWith('/payments')
+  ) {
+    return normalized === ROLES.CUSTOMER;
+  }
+  return true;
+}
 
 export function LoginPage() {
   const navigate = useNavigate();
+  const location = useLocation();
   const { login, isAuthenticated, user } = useAuth();
 
   const [email, setEmail] = useState('');
@@ -15,8 +37,13 @@ export function LoginPage() {
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
+  const requestedFrom = location.state?.from?.pathname;
+
   if (isAuthenticated && user) {
-    return <Navigate to={getDashboardPathByRole(user.role)} replace />;
+    const redirectPath = isPathAllowedForRole(requestedFrom, user.role)
+      ? requestedFrom
+      : getDashboardPathByRole(user.role);
+    return <Navigate to={redirectPath} replace />;
   }
 
   async function handleSubmit(event) {
@@ -34,7 +61,10 @@ export function LoginPage() {
         email: email.trim(),
         password,
       });
-      navigate(getDashboardPathByRole(authenticatedUser.role), { replace: true });
+      const targetPath = isPathAllowedForRole(requestedFrom, authenticatedUser.role)
+        ? requestedFrom
+        : getDashboardPathByRole(authenticatedUser.role);
+      navigate(targetPath, { replace: true });
     } catch (err) {
       setError(err.message || 'Login failed. Please check your credentials.');
     } finally {

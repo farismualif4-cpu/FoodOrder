@@ -265,4 +265,37 @@ describe('Stage 2 Frontend Authentication & RBAC', () => {
       await screen.findByRole('heading', { name: /Customer Portal/i })
     ).toBeInTheDocument();
   });
+
+  test('returns CUSTOMER to intended protected route (/cart) after login redirect', async () => {
+    vi.spyOn(authService, 'loginRequest').mockResolvedValue({
+      success: true,
+      data: {
+        token: 'mock-customer-jwt',
+        user: {
+          id: 'u-cust-1',
+          name: 'Sari Customer',
+          email: 'sari@example.com',
+          role: 'CUSTOMER',
+        },
+      },
+    });
+
+    renderWithRouter('/cart');
+
+    expect(
+      await screen.findByRole('heading', { name: /Sign In to FoodOrder/i })
+    ).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText(/Email Address/i), {
+      target: { value: 'sari@example.com' },
+    });
+    fireEvent.change(screen.getByLabelText(/Password/i), {
+      target: { value: 'Password123!' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Sign In/i }));
+
+    expect(
+      await screen.findByRole('heading', { name: /^Your Cart$/i })
+    ).toBeInTheDocument();
+  });
 });

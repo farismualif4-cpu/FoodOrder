@@ -144,24 +144,21 @@ async function addItemToCart(userId, { menuItemId, quantity, replaceCart = false
 
   const cart = await getOrCreateCart(userId);
 
-  if (
-    cart.restaurantId &&
+  const isCrossRestaurantReplace =
+    Boolean(cart.restaurantId) &&
     cart.restaurantId !== menuItem.restaurantId &&
-    cart.items.length > 0
-  ) {
-    if (!replaceCart) {
-      throw new AppError(
-        'Your cart contains items from another restaurant. Clear your cart or confirm replacing it.',
-        409,
-        'DIFFERENT_RESTAURANT'
-      );
-    }
+    cart.items.length > 0;
 
-    await prisma.cartItem.deleteMany({ where: { cartId: cart.id } });
+  if (isCrossRestaurantReplace && !replaceCart) {
+    throw new AppError(
+      'Your cart contains items from another restaurant. Clear your cart or confirm replacing it.',
+      409,
+      'DIFFERENT_RESTAURANT'
+    );
   }
 
   const existingItem =
-    !replaceCart
+    !isCrossRestaurantReplace
       ? cart.items.find((item) => item.menuItemId === menuItem.id)
       : null;
 
@@ -177,6 +174,10 @@ async function addItemToCart(userId, { menuItemId, quantity, replaceCart = false
 
   await prisma.$transaction(
     async (tx) => {
+      if (isCrossRestaurantReplace) {
+        await tx.cartItem.deleteMany({ where: { cartId: cart.id } });
+      }
+
       await tx.cart.update({
         where: { id: cart.id },
         data: { restaurantId: menuItem.restaurantId },
@@ -270,18 +271,21 @@ async function removeCartItem(userId, itemId) {
     );
   }
 
-  await prisma.$transaction(async (tx) => {
-    await tx.cartItem.delete({ where: { id: itemId } });
-    const remainingCount = await tx.cartItem.count({
-      where: { cartId: cartItem.cartId },
-    });
-    if (remainingCount === 0) {
-      await tx.cart.update({
-        where: { id: cartItem.cartId },
-        data: { restaurantId: null },
+  await prisma.$transaction(
+    async (tx) => {
+      await tx.cartItem.delete({ where: { id: itemId } });
+      const remainingCount = await tx.cartItem.count({
+        where: { cartId: cartItem.cartId },
       });
-    }
-  });
+      if (remainingCount === 0) {
+        await tx.cart.update({
+          where: { id: cartItem.cartId },
+          data: { restaurantId: null },
+        });
+      }
+    },
+    { maxWait: 10000, timeout: 20000 }
+  );
 
   return getMyCart(userId);
 }
@@ -293,13 +297,16 @@ async function clearMyCart(userId) {
   });
 
   if (cart) {
-    await prisma.$transaction(async (tx) => {
-      await tx.cartItem.deleteMany({ where: { cartId: cart.id } });
-      await tx.cart.update({
-        where: { id: cart.id },
-        data: { restaurantId: null },
-      });
-    });
+    await prisma.$transaction(
+      async (tx) => {
+        await tx.cartItem.deleteMany({ where: { cartId: cart.id } });
+        await tx.cart.update({
+          where: { id: cart.id },
+          data: { restaurantId: null },
+        });
+      },
+      { maxWait: 10000, timeout: 20000 }
+    );
   }
 
   return getMyCart(userId);

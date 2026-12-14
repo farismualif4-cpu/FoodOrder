@@ -15,7 +15,11 @@ function errorHandler(err, _req, res, _next) {
   let message = err.message || 'Internal server error';
   let details = err.details || null;
 
-  if (err instanceof multer.MulterError) {
+  if (err instanceof SyntaxError && err.status === 400 && 'body' in err) {
+    statusCode = 400;
+    code = 'INVALID_JSON';
+    message = 'Malformed JSON request body';
+  } else if (err instanceof multer.MulterError) {
     statusCode = 400;
     code = err.code === 'LIMIT_FILE_SIZE' ? 'FILE_TOO_LARGE' : 'FILE_UPLOAD_ERROR';
     message =
@@ -32,6 +36,10 @@ function errorHandler(err, _req, res, _next) {
       statusCode = 409;
       code = 'UNIQUE_CONSTRAINT_VIOLATION';
       message = 'A record with this unique value already exists';
+    } else if (err.code === 'P2003') {
+      statusCode = 409;
+      code = 'FOREIGN_KEY_CONSTRAINT';
+      message = 'Operation violates a related record constraint';
     } else if (err.code === 'P2025') {
       statusCode = 404;
       code = 'RECORD_NOT_FOUND';

@@ -34,4 +34,15 @@ describe('Stage 1 API Foundation', () => {
       })
     );
   });
+
+  test('Malformed JSON request body returns 400 INVALID_JSON', async () => {
+    const response = await request(app)
+      .post('/api/v1/auth/login')
+      .set('Content-Type', 'application/json')
+      .send('{"email": "bad-json"');
+
+    expect(response.statusCode).toBe(400);
+    expect(response.body.success).toBe(false);
+    expect(response.body.error.code).toBe('INVALID_JSON');
+  });
 });

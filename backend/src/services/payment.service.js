@@ -118,8 +118,11 @@ async function simulateOrderPayment(customerId, { orderId, method, outcome = 'SU
 
       let savedPayment;
       if (order.payment) {
-        savedPayment = await tx.payment.update({
-          where: { id: order.payment.id },
+        const updatedCount = await tx.payment.updateMany({
+          where: {
+            id: order.payment.id,
+            status: { notIn: ['PAID', 'REFUNDED'] },
+          },
           data: {
             amount: authoritativeAmount,
             method,
@@ -127,6 +130,18 @@ async function simulateOrderPayment(customerId, { orderId, method, outcome = 'SU
             transactionRef,
             paidAt,
           },
+        });
+
+        if (updatedCount.count === 0) {
+          throw new AppError(
+            'This order has already been paid or refunded',
+            409,
+            'ALREADY_PAID'
+          );
+        }
+
+        savedPayment = await tx.payment.findUnique({
+          where: { id: order.payment.id },
           include: PAYMENT_INCLUDE,
         });
       } else {

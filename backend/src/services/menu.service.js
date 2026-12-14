@@ -133,7 +133,7 @@ async function listMenuItems({
   };
 }
 
-async function getMenuItemById(id) {
+async function getMenuItemById(id, currentUser = null) {
   const item = await prisma.menuItem.findUnique({
     where: { id },
     include: MENU_INCLUDE,
@@ -141,6 +141,16 @@ async function getMenuItemById(id) {
 
   if (!item) {
     throw new AppError('Menu item not found', 404, 'MENU_ITEM_NOT_FOUND');
+  }
+
+  if (!item.restaurant?.isActive) {
+    const role = normalizeRole(currentUser?.role);
+    const isAllowed =
+      role === ROLES.ADMIN ||
+      (currentUser && item.restaurant?.ownerId === currentUser.id);
+    if (!isAllowed) {
+      throw new AppError('Menu item not found', 404, 'MENU_ITEM_NOT_FOUND');
+    }
   }
 
   return formatMenuItem(item);
@@ -164,6 +174,7 @@ async function createMenuItem(payload, file, currentUser) {
 
   let imageUrl = payload.imageUrl || null;
   let imagePublicId = payload.imagePublicId || null;
+  let uploadedNewPublicId = null;
 
   if (file) {
     const uploaded = await uploadImageBuffer(file.buffer, {
@@ -171,24 +182,32 @@ async function createMenuItem(payload, file, currentUser) {
     });
     imageUrl = uploaded.imageUrl;
     imagePublicId = uploaded.imagePublicId;
+    uploadedNewPublicId = uploaded.imagePublicId;
   }
 
-  const created = await prisma.menuItem.create({
-    data: {
-      restaurantId: restaurant.id,
-      categoryId: category.id,
-      name: payload.name,
-      description: payload.description || null,
-      price: payload.price,
-      stock: payload.stock ?? 0,
-      isAvailable: payload.isAvailable ?? true,
-      imageUrl,
-      imagePublicId,
-    },
-    include: MENU_INCLUDE,
-  });
+  try {
+    const created = await prisma.menuItem.create({
+      data: {
+        restaurantId: restaurant.id,
+        categoryId: category.id,
+        name: payload.name,
+        description: payload.description || null,
+        price: payload.price,
+        stock: payload.stock ?? 0,
+        isAvailable: payload.isAvailable ?? true,
+        imageUrl,
+        imagePublicId,
+      },
+      include: MENU_INCLUDE,
+    });
 
-  return formatMenuItem(created);
+    return formatMenuItem(created);
+  } catch (error) {
+    if (uploadedNewPublicId) {
+      await deleteCloudinaryImage(uploadedNewPublicId);
+    }
+    throw error;
+  }
 }
 
 async function updateMenuItem(id, payload, file, currentUser) {
@@ -222,22 +241,33 @@ async function updateMenuItem(id, payload, file, currentUser) {
   if (payload.imageUrl !== undefined) updateData.imageUrl = payload.imageUrl;
   if (payload.imagePublicId !== undefined) updateData.imagePublicId = payload.imagePublicId;
 
+  let uploadedNewPublicId = null;
   if (file) {
     const uploaded = await uploadImageBuffer(file.buffer, {
       folder: `foodorder/menus/${existing.restaurantId}`,
     });
-    if (existing.imagePublicId) {
-      await deleteCloudinaryImage(existing.imagePublicId);
-    }
+    uploadedNewPublicId = uploaded.imagePublicId;
     updateData.imageUrl = uploaded.imageUrl;
     updateData.imagePublicId = uploaded.imagePublicId;
   }
 
-  const updated = await prisma.menuItem.update({
-    where: { id },
-    data: updateData,
-    include: MENU_INCLUDE,
-  });
+  let updated;
+  try {
+    updated = await prisma.menuItem.update({
+      where: { id },
+      data: updateData,
+      include: MENU_INCLUDE,
+    });
+  } catch (error) {
+    if (uploadedNewPublicId) {
+      await deleteCloudinaryImage(uploadedNewPublicId);
+    }
+    throw error;
+  }
+
+  if (uploadedNewPublicId && existing.imagePublicId) {
+    await deleteCloudinaryImage(existing.imagePublicId);
+  }
 
   return formatMenuItem(updated);
 }

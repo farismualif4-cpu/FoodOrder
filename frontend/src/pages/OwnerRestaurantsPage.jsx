@@ -127,9 +127,17 @@ export function OwnerRestaurantsPage() {
   }
 
   async function handleDeleteRestaurant(id) {
+    if (!window.confirm('Are you sure you want to delete this restaurant?')) {
+      return;
+    }
     try {
-      await deleteRestaurant(id);
-      setToast({ message: 'Restaurant removed successfully.', type: 'success' });
+      const response = await deleteRestaurant(id);
+      setToast({
+        message: response.data?.deactivated
+          ? 'Restaurant deactivated because it has existing orders.'
+          : 'Restaurant deleted successfully.',
+        type: 'success',
+      });
       await loadWorkspace();
     } catch (err) {
       setToast({ message: err.message || 'Failed to delete restaurant.', type: 'error' });
@@ -153,6 +161,9 @@ export function OwnerRestaurantsPage() {
   }
 
   async function handleDeleteMenu(id) {
+    if (!window.confirm('Are you sure you want to delete this menu item?')) {
+      return;
+    }
     try {
       await deleteMenu(id);
       setToast({ message: 'Menu item deleted.', type: 'success' });

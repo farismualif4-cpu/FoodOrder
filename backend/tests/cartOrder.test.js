@@ -440,4 +440,26 @@ describe('Stage 4 Shopping Cart & Order Management API', () => {
       .set('Authorization', `Bearer ${customerBToken}`);
     expect(secondCancel.statusCode).toBe(400);
   });
+
+  test('Failed replaceCart keeps previous cart items intact inside transaction', async () => {
+    await request(app)
+      .post('/api/v1/cart/items')
+      .set('Authorization', `Bearer ${customerAToken}`)
+      .send({ menuItemId: menuA2Id, quantity: 1 });
+
+    // Attempt to replace cart with another restaurant item exceeding its stock (fails)
+    const failedReplace = await request(app)
+      .post('/api/v1/cart/items')
+      .set('Authorization', `Bearer ${customerAToken}`)
+      .send({ menuItemId: menuB1Id, quantity: 99, replaceCart: true });
+    expect(failedReplace.statusCode).toBe(400);
+    expect(failedReplace.body.error.code).toBe('INSUFFICIENT_STOCK');
+
+    const cartAfter = await request(app)
+      .get('/api/v1/cart')
+      .set('Authorization', `Bearer ${customerAToken}`);
+    expect(cartAfter.statusCode).toBe(200);
+    expect(cartAfter.body.data.items).toHaveLength(1);
+    expect(cartAfter.body.data.items[0].menuItemId).toBe(menuA2Id);
+  });
 });

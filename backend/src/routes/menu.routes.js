@@ -1,6 +1,7 @@
 const express = require('express');
 const menuController = require('../controllers/menu.controller');
 const authenticate = require('../middlewares/authenticate');
+const optionalAuthenticate = require('../middlewares/optionalAuthenticate');
 const authorize = require('../middlewares/authorize');
 const validate = require('../middlewares/validate');
 const { uploadSingleImage } = require('../middlewares/upload');
@@ -23,7 +24,7 @@ router.get(
   validate(listMenusSchema),
   menuController.listMyMenus
 );
-router.get('/:id', validate(idParamSchema), menuController.getMenuById);
+router.get('/:id', optionalAuthenticate, validate(idParamSchema), menuController.getMenuById);
 
 router.post(
   '/upload-image',

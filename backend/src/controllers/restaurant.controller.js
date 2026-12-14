@@ -31,7 +31,10 @@ const listMyRestaurants = asyncHandler(async (req, res) => {
 });
 
 const getRestaurantById = asyncHandler(async (req, res) => {
-  const restaurant = await restaurantService.getRestaurantByIdOrSlug(req.params.id);
+  const restaurant = await restaurantService.getRestaurantByIdOrSlug(
+    req.params.id,
+    req.user
+  );
 
   return sendSuccess(res, {
     statusCode: 200,

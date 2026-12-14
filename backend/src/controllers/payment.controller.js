@@ -6,7 +6,7 @@ const simulatePayment = asyncHandler(async (req, res) => {
   const payment = await paymentService.simulateOrderPayment(req.user.id, req.body);
 
   return sendSuccess(res, {
-    statusCode: payment.status === 'PAID' ? 200 : 200,
+    statusCode: 200,
     message:
       payment.status === 'PAID'
         ? 'Simulated payment succeeded'

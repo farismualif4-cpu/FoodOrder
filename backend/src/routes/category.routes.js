@@ -1,6 +1,7 @@
 const express = require('express');
 const categoryController = require('../controllers/category.controller');
 const authenticate = require('../middlewares/authenticate');
+const optionalAuthenticate = require('../middlewares/optionalAuthenticate');
 const authorize = require('../middlewares/authorize');
 const validate = require('../middlewares/validate');
 const { ROLES } = require('../constants/roles');
@@ -15,6 +16,7 @@ const router = express.Router();
 
 router.get(
   '/',
+  optionalAuthenticate,
   validate(listCategoriesSchema),
   categoryController.listCategories
 );

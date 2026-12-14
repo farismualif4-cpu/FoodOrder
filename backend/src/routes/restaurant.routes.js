@@ -1,6 +1,7 @@
 const express = require('express');
 const restaurantController = require('../controllers/restaurant.controller');
 const authenticate = require('../middlewares/authenticate');
+const optionalAuthenticate = require('../middlewares/optionalAuthenticate');
 const authorize = require('../middlewares/authorize');
 const validate = require('../middlewares/validate');
 const { ROLES } = require('../constants/roles');
@@ -27,6 +28,7 @@ router.get(
 );
 router.get(
   '/:id',
+  optionalAuthenticate,
   validate(idParamSchema),
   restaurantController.getRestaurantById
 );

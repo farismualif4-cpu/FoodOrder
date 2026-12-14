@@ -95,7 +95,7 @@ async function listRestaurants({ page = 1, limit = 12, search, isOpen, ownerId, 
   };
 }
 
-async function getRestaurantByIdOrSlug(idOrSlug) {
+async function getRestaurantByIdOrSlug(idOrSlug, currentUser = null) {
   const restaurant = await prisma.restaurant.findFirst({
     where: {
       OR: [{ id: idOrSlug }, { slug: idOrSlug }],
@@ -116,6 +116,16 @@ async function getRestaurantByIdOrSlug(idOrSlug) {
 
   if (!restaurant) {
     throw new AppError('Restaurant not found', 404, 'RESTAURANT_NOT_FOUND');
+  }
+
+  if (!restaurant.isActive) {
+    const role = normalizeRole(currentUser?.role);
+    const isAllowed =
+      role === ROLES.ADMIN ||
+      (currentUser && restaurant.ownerId === currentUser.id);
+    if (!isAllowed) {
+      throw new AppError('Restaurant not found', 404, 'RESTAURANT_NOT_FOUND');
+    }
   }
 
   return {

@@ -1,9 +1,14 @@
 const asyncHandler = require('../utils/asyncHandler');
 const { sendSuccess } = require('../utils/response');
 const categoryService = require('../services/category.service');
+const { ROLES, normalizeRole } = require('../constants/roles');
 
 const listCategories = asyncHandler(async (req, res) => {
-  const result = await categoryService.listCategories(req.query);
+  const isAdmin = normalizeRole(req.user?.role) === ROLES.ADMIN;
+  const result = await categoryService.listCategories({
+    ...req.query,
+    includeInactive: isAdmin ? Boolean(req.query.includeInactive) : false,
+  });
 
   return sendSuccess(res, {
     statusCode: 200,

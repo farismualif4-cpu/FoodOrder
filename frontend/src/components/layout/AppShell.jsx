@@ -141,6 +141,13 @@ export function AppShell({ children }) {
       </header>
 
       <div className="mx-auto flex max-w-7xl">
+        {sidebarOpen && (
+          <div
+            className="fixed inset-0 z-30 bg-navy/30 backdrop-blur-[1px] lg:hidden"
+            onClick={() => setSidebarOpen(false)}
+            aria-hidden="true"
+          />
+        )}
         {/* Responsive Sidebar */}
         <aside
           className={`${

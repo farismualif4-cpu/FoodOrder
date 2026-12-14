@@ -1,6 +1,15 @@
+import { useEffect } from 'react';
 import { CheckCircle2, Info, X, XCircle } from 'lucide-react';
 
-export function Toast({ message, type = 'info', onClose }) {
+export function Toast({ message, type = 'info', onClose, durationMs = 4000 }) {
+  useEffect(() => {
+    if (!message || !onClose || durationMs <= 0) return undefined;
+    const timer = setTimeout(() => {
+      onClose();
+    }, durationMs);
+    return () => clearTimeout(timer);
+  }, [message, onClose, durationMs]);
+
   if (!message) return null;
 
   const styles = {

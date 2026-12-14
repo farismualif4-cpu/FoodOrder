@@ -12,7 +12,7 @@ export function HomePage() {
     <div className="space-y-6">
       <section className="rounded-3xl bg-white p-6 shadow-sm ring-1 ring-orange-100 sm:p-8">
         <span className="inline-flex items-center gap-1.5 rounded-full bg-primary-light px-3 py-1 text-xs font-semibold text-primary-dark">
-          Stage 1 · Project Setup & Database Foundation
+          FoodOrder · Online Food Ordering Platform
         </span>
         <h1 className="mt-3 text-2xl font-extrabold tracking-tight text-navy sm:text-3xl">
           Welcome to FoodOrder Platform

@@ -33,7 +33,7 @@ const listMyMenus = asyncHandler(async (req, res) => {
 });
 
 const getMenuById = asyncHandler(async (req, res) => {
-  const item = await menuService.getMenuItemById(req.params.id);
+  const item = await menuService.getMenuItemById(req.params.id, req.user);
 
   return sendSuccess(res, {
     statusCode: 200,
