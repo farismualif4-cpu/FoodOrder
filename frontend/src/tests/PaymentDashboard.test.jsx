@@ -289,4 +289,129 @@ describe('Stage 5 Frontend Payment Simulation & Dashboards', () => {
     expect(screen.getByText('Verified Paid Revenue')).toBeInTheDocument();
     expect(screen.getByText('Transactions by Status')).toBeInTheDocument();
   });
+
+  test('generates Midtrans QRIS code, displays waiting state, and checks status to PAID', async () => {
+    window.sessionStorage.setItem('foodorder_auth_token', 'cust-jwt');
+    vi.spyOn(authService, 'fetchMeRequest').mockResolvedValue({
+      success: true,
+      data: {
+        user: {
+          id: 'cust-1',
+          name: 'Sari Customer',
+          email: 'sari@example.com',
+          role: 'CUSTOMER',
+        },
+      },
+    });
+
+    vi.spyOn(orderService, 'fetchOrderById').mockResolvedValue({
+      success: true,
+      data: {
+        id: 'ord-qris-1',
+        orderNumber: 'FO-QRIS-1',
+        status: 'PENDING',
+        subtotal: 40000,
+        deliveryFee: 10000,
+        totalAmount: 50000,
+        restaurant: { id: 'rest-1', name: 'Warung Rasa' },
+        items: [{ id: 'i-1' }],
+        payment: null,
+      },
+    });
+
+    vi.spyOn(paymentService, 'createQrisPaymentRequest').mockResolvedValue({
+      success: true,
+      data: {
+        id: 'pay-qris-1',
+        orderId: 'ord-qris-1',
+        amount: 50000,
+        method: 'MIDTRANS_QRIS',
+        status: 'PENDING',
+        providerOrderId: 'FO-QRIS-1-QR-AB12',
+        qrCodeUrl: 'https://api.sandbox.midtrans.com/v2/qris/mock/qr-code',
+        expiresAt: '2026-12-15T11:30:00.000Z',
+      },
+    });
+
+    vi.spyOn(paymentService, 'checkPaymentStatusRequest').mockResolvedValue({
+      success: true,
+      data: {
+        id: 'pay-qris-1',
+        orderId: 'ord-qris-1',
+        amount: 50000,
+        method: 'MIDTRANS_QRIS',
+        status: 'PAID',
+        transactionRef: 'FO-QRIS-1-QR-AB12',
+        order: { orderNumber: 'FO-QRIS-1', status: 'CONFIRMED' },
+      },
+    });
+
+    vi.spyOn(paymentService, 'fetchPaymentById').mockResolvedValue({
+      success: true,
+      data: {
+        id: 'pay-qris-1',
+        orderId: 'ord-qris-1',
+        amount: 50000,
+        method: 'MIDTRANS_QRIS',
+        status: 'PAID',
+        transactionRef: 'FO-QRIS-1-QR-AB12',
+        order: { orderNumber: 'FO-QRIS-1', status: 'CONFIRMED' },
+      },
+    });
+
+    renderAt('/payments/checkout/ord-qris-1');
+
+    expect(
+      await screen.findByRole('heading', { name: /Pay for Order FO-QRIS-1/i })
+    ).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /Generate QRIS Code/i }));
+
+    expect(
+      await screen.findByAltText(/Midtrans QRIS Code/i)
+    ).toHaveAttribute('src', 'https://api.sandbox.midtrans.com/v2/qris/mock/qr-code');
+    expect(screen.getByText(/Waiting for Payment/i)).toBeInTheDocument();
+    expect(screen.getByText(/FO-QRIS-1-QR-AB12/i)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /Check Payment Status/i }));
+
+    expect(
+      await screen.findByRole('heading', { name: /Payment Successful/i })
+    ).toBeInTheDocument();
+  });
+
+  test('renders Payment Expired result page when QRIS payment expires', async () => {
+    window.sessionStorage.setItem('foodorder_auth_token', 'cust-jwt');
+    vi.spyOn(authService, 'fetchMeRequest').mockResolvedValue({
+      success: true,
+      data: {
+        user: {
+          id: 'cust-1',
+          name: 'Sari Customer',
+          email: 'sari@example.com',
+          role: 'CUSTOMER',
+        },
+      },
+    });
+
+    vi.spyOn(paymentService, 'fetchPaymentById').mockResolvedValue({
+      success: true,
+      data: {
+        id: 'pay-exp-1',
+        orderId: 'ord-exp-1',
+        amount: 50000,
+        method: 'MIDTRANS_QRIS',
+        status: 'EXPIRED',
+        transactionRef: 'FO-EXP-1-QR-99',
+        order: { orderNumber: 'FO-EXP-1', status: 'PENDING' },
+      },
+    });
+
+    renderAt('/payments/result/pay-exp-1');
+
+    expect(
+      await screen.findByRole('heading', { name: /Payment Expired/i })
+    ).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Retry Payment/i })).toBeInTheDocument();
+  });
 });

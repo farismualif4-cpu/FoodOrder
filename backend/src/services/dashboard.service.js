@@ -12,7 +12,7 @@ const ALL_ORDER_STATUSES = [
   'CANCELLED',
 ];
 
-const ALL_PAYMENT_STATUSES = ['PENDING', 'PAID', 'FAILED', 'REFUNDED'];
+const ALL_PAYMENT_STATUSES = ['PENDING', 'PAID', 'FAILED', 'EXPIRED', 'REFUNDED'];
 
 function getStartDateForPeriod(period) {
   if (!period || period === 'all') return null;

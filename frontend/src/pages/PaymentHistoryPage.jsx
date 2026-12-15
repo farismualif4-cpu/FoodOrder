@@ -70,6 +70,7 @@ export function PaymentHistoryPage() {
           <option value="">All Statuses</option>
           <option value="PAID">Paid</option>
           <option value="FAILED">Failed</option>
+          <option value="EXPIRED">Expired</option>
           <option value="PENDING">Pending</option>
           <option value="REFUNDED">Refunded</option>
         </select>
@@ -126,9 +127,13 @@ export function PaymentHistoryPage() {
                   <p className="text-base font-extrabold text-navy">
                     {formatCurrency(payment.amount)}
                   </p>
-                  {payment.status === 'FAILED' && (
+                  {(payment.status === 'FAILED' ||
+                    payment.status === 'EXPIRED' ||
+                    payment.status === 'PENDING') && (
                     <Link to={`/payments/checkout/${payment.orderId}`}>
-                      <Button className="px-3 py-1.5 text-xs">Retry</Button>
+                      <Button className="px-3 py-1.5 text-xs">
+                        {payment.status === 'PENDING' ? 'Pay / Check' : 'Retry'}
+                      </Button>
                     </Link>
                   )}
                   <Link to={`/payments/result/${payment.id}`}>

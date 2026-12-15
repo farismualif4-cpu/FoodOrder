@@ -24,6 +24,16 @@ const envSchema = z.object({
   CLOUDINARY_CLOUD_NAME: z.string().optional().default(''),
   CLOUDINARY_API_KEY: z.string().optional().default(''),
   CLOUDINARY_API_SECRET: z.string().optional().default(''),
+  MIDTRANS_SERVER_KEY: z.string().optional().default(''),
+  MIDTRANS_CLIENT_KEY: z.string().optional().default(''),
+  MIDTRANS_IS_PRODUCTION: z.preprocess(
+    (val) => {
+      if (typeof val === 'boolean') return val;
+      if (typeof val === 'string') return val.trim().toLowerCase() === 'true';
+      return false;
+    },
+    z.boolean().default(false)
+  ),
 });
 
 const parsed = envSchema.safeParse(process.env);

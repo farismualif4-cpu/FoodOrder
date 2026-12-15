@@ -15,7 +15,7 @@ export function getDashboardPathByRole(role) {
   const normalized = normalizeRole(role);
   if (normalized === ROLES.ADMIN) return '/admin';
   if (normalized === ROLES.RESTAURANT_OWNER) return '/owner';
-  if (normalized === ROLES.CUSTOMER) return '/customer';
+  if (normalized === ROLES.CUSTOMER) return '/orders';
   return '/';
 }
 

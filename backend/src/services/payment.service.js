@@ -1,5 +1,6 @@
 const crypto = require('crypto');
 const { prisma } = require('../config/database');
+const midtrans = require('../config/midtrans');
 const { ROLES, normalizeRole } = require('../constants/roles');
 const AppError = require('../utils/AppError');
 
@@ -42,6 +43,13 @@ function formatPayment(payment) {
     method: payment.method,
     status: payment.status,
     transactionRef: payment.transactionRef,
+    provider: payment.provider || null,
+    providerOrderId: payment.providerOrderId || null,
+    providerTransactionId: payment.providerTransactionId || null,
+    providerStatus: payment.providerStatus || null,
+    qrCodeUrl: payment.qrCodeUrl || null,
+    qrString: payment.qrString || null,
+    expiresAt: payment.expiresAt || null,
     paidAt: payment.paidAt,
     createdAt: payment.createdAt,
     updatedAt: payment.updatedAt,
@@ -56,6 +64,32 @@ function formatPayment(payment) {
         }
       : {}),
   };
+}
+
+function parseMidtransExpiry(expiryTime) {
+  if (!expiryTime || typeof expiryTime !== 'string') {
+    return null;
+  }
+  const trimmed = expiryTime.trim();
+  const hasTimezone = /([zZ]|[+-]\d{2}:?\d{2})$/.test(trimmed);
+  const isoCandidate = hasTimezone
+    ? trimmed
+    : `${trimmed.replace(' ', 'T')}+07:00`;
+  const parsed = new Date(isoCandidate);
+  return Number.isNaN(parsed.getTime()) ? null : parsed;
+}
+
+function mapMidtransStatus(transactionStatus, fraudStatus) {
+  const normalized = String(transactionStatus || '').toLowerCase();
+  if (normalized === 'settlement') return 'PAID';
+  if (normalized === 'capture') {
+    return String(fraudStatus || '').toLowerCase() === 'challenge' ? 'PENDING' : 'PAID';
+  }
+  if (normalized === 'pending') return 'PENDING';
+  if (normalized === 'expire') return 'EXPIRED';
+  if (['cancel', 'deny', 'failure'].includes(normalized)) return 'FAILED';
+  if (['refund', 'partial_refund'].includes(normalized)) return 'REFUNDED';
+  return 'PENDING';
 }
 
 function generateTransactionRef(prefix = 'PAY') {
@@ -174,6 +208,311 @@ async function simulateOrderPayment(customerId, { orderId, method, outcome = 'SU
   return formatPayment(result);
 }
 
+async function createQrisPayment(customerId, { orderId }) {
+  const order = await prisma.order.findUnique({
+    where: { id: orderId },
+    include: {
+      payment: true,
+      customer: {
+        select: { id: true, name: true, email: true, phone: true },
+      },
+    },
+  });
+
+  if (!order) {
+    throw new AppError('Order not found', 404, 'ORDER_NOT_FOUND');
+  }
+
+  if (order.customerId !== customerId) {
+    throw new AppError(
+      'You do not have permission to pay for this order',
+      403,
+      'FORBIDDEN'
+    );
+  }
+
+  if (order.status === 'CANCELLED') {
+    throw new AppError(
+      'Cannot process payment for a cancelled order',
+      400,
+      'ORDER_CANCELLED'
+    );
+  }
+
+  if (order.payment?.status === 'PAID') {
+    throw new AppError('This order has already been paid', 409, 'ALREADY_PAID');
+  }
+
+  if (order.payment?.status === 'REFUNDED') {
+    throw new AppError(
+      'Payment for this order has been refunded',
+      400,
+      'PAYMENT_REFUNDED'
+    );
+  }
+
+  // Reuse active unexpired PENDING QRIS payment if already created
+  if (
+    order.payment &&
+    order.payment.method === 'MIDTRANS_QRIS' &&
+    order.payment.status === 'PENDING' &&
+    order.payment.qrCodeUrl &&
+    (!order.payment.expiresAt || new Date(order.payment.expiresAt) > new Date())
+  ) {
+    const existing = await prisma.payment.findUnique({
+      where: { id: order.payment.id },
+      include: PAYMENT_INCLUDE,
+    });
+    return formatPayment(existing);
+  }
+
+  const providerOrderId = `${order.orderNumber}-QR-${crypto
+    .randomBytes(2)
+    .toString('hex')
+    .toUpperCase()}`;
+
+  // Authoritative gross_amount always sourced from database Order.totalAmount
+  const chargeResponse = await midtrans.createQrisCharge({
+    orderId: providerOrderId,
+    grossAmount: order.totalAmount,
+    customerDetails: order.customer
+      ? {
+          first_name: order.customer.name,
+          email: order.customer.email,
+          ...(order.customer.phone ? { phone: order.customer.phone } : {}),
+        }
+      : undefined,
+  });
+
+  const qrAction = (chargeResponse.actions || []).find(
+    (action) => action.name === 'generate-qr-code'
+  );
+  const qrCodeUrl = qrAction?.url || null;
+  const qrString = chargeResponse.qr_string || null;
+  const expiresAt = parseMidtransExpiry(chargeResponse.expiry_time);
+  const providerTransactionId = chargeResponse.transaction_id || null;
+  const providerStatus = chargeResponse.transaction_status || 'pending';
+
+  if (!qrCodeUrl && !qrString) {
+    throw new AppError(
+      'Midtrans did not return a QRIS code for this transaction',
+      502,
+      'MIDTRANS_QR_MISSING'
+    );
+  }
+
+  const savedPayment = await prisma.$transaction(
+    async (tx) => {
+      const currentOrder = await tx.order.findUnique({
+        where: { id: order.id },
+        include: { payment: true },
+      });
+
+      if (!currentOrder) {
+        throw new AppError('Order not found', 404, 'ORDER_NOT_FOUND');
+      }
+
+      if (currentOrder.payment) {
+        const updated = await tx.payment.updateMany({
+          where: {
+            id: currentOrder.payment.id,
+            status: { notIn: ['PAID', 'REFUNDED'] },
+          },
+          data: {
+            amount: currentOrder.totalAmount,
+            method: 'MIDTRANS_QRIS',
+            status: 'PENDING',
+            transactionRef: providerOrderId,
+            provider: 'MIDTRANS',
+            providerOrderId,
+            providerTransactionId,
+            providerStatus,
+            qrCodeUrl,
+            qrString,
+            expiresAt,
+            paidAt: null,
+          },
+        });
+
+        if (updated.count === 0) {
+          throw new AppError(
+            'This order has already been paid or refunded',
+            409,
+            'ALREADY_PAID'
+          );
+        }
+
+        return tx.payment.findUnique({
+          where: { id: currentOrder.payment.id },
+          include: PAYMENT_INCLUDE,
+        });
+      }
+
+      return tx.payment.create({
+        data: {
+          orderId: currentOrder.id,
+          amount: currentOrder.totalAmount,
+          method: 'MIDTRANS_QRIS',
+          status: 'PENDING',
+          transactionRef: providerOrderId,
+          provider: 'MIDTRANS',
+          providerOrderId,
+          providerTransactionId,
+          providerStatus,
+          qrCodeUrl,
+          qrString,
+          expiresAt,
+        },
+        include: PAYMENT_INCLUDE,
+      });
+    },
+    { maxWait: 10000, timeout: 20000 }
+  );
+
+  return formatPayment(savedPayment);
+}
+
+async function applyMidtransStatusUpdate({
+  providerOrderId,
+  grossAmount,
+  transactionStatus,
+  fraudStatus,
+  transactionId,
+  expiryTime,
+}) {
+  return prisma.$transaction(
+    async (tx) => {
+      const payment = await tx.payment.findUnique({
+        where: { providerOrderId },
+        include: PAYMENT_INCLUDE,
+      });
+
+      if (!payment) {
+        throw new AppError('Payment record not found', 404, 'PAYMENT_NOT_FOUND');
+      }
+
+      if (grossAmount !== undefined && grossAmount !== null) {
+        const receivedAmount = Number(grossAmount);
+        const expectedAmount = Number(payment.amount);
+        if (
+          Number.isNaN(receivedAmount) ||
+          Math.abs(receivedAmount - expectedAmount) >= 0.01
+        ) {
+          throw new AppError(
+            'Notification gross_amount does not match order payment amount',
+            400,
+            'AMOUNT_MISMATCH'
+          );
+        }
+      }
+
+      // Idempotency: once PAID or REFUNDED, never re-process duplicate notifications
+      if (payment.status === 'PAID' || payment.status === 'REFUNDED') {
+        return { payment: formatPayment(payment), idempotent: true };
+      }
+
+      const nextStatus = mapMidtransStatus(transactionStatus, fraudStatus);
+      const parsedExpiry = expiryTime ? parseMidtransExpiry(expiryTime) : null;
+
+      if (
+        payment.status === nextStatus &&
+        payment.providerStatus === transactionStatus
+      ) {
+        return { payment: formatPayment(payment), idempotent: true };
+      }
+
+      const updateResult = await tx.payment.updateMany({
+        where: {
+          id: payment.id,
+          status: { notIn: ['PAID', 'REFUNDED'] },
+        },
+        data: {
+          status: nextStatus,
+          providerStatus: transactionStatus,
+          ...(transactionId ? { providerTransactionId: transactionId } : {}),
+          ...(parsedExpiry ? { expiresAt: parsedExpiry } : {}),
+          ...(nextStatus === 'PAID' ? { paidAt: new Date() } : {}),
+        },
+      });
+
+      if (updateResult.count === 0) {
+        const latest = await tx.payment.findUnique({
+          where: { id: payment.id },
+          include: PAYMENT_INCLUDE,
+        });
+        return { payment: formatPayment(latest), idempotent: true };
+      }
+
+      if (nextStatus === 'PAID' && payment.order.status === 'PENDING') {
+        await tx.order.update({
+          where: { id: payment.orderId },
+          data: { status: 'CONFIRMED' },
+        });
+      }
+
+      const updatedPayment = await tx.payment.findUnique({
+        where: { id: payment.id },
+        include: PAYMENT_INCLUDE,
+      });
+
+      return { payment: formatPayment(updatedPayment), idempotent: false };
+    },
+    { maxWait: 10000, timeout: 20000 }
+  );
+}
+
+async function handleMidtransNotification(payload) {
+  const isValidSignature = midtrans.verifyNotificationSignature({
+    orderId: payload.order_id,
+    statusCode: payload.status_code,
+    grossAmount: payload.gross_amount,
+    signatureKey: payload.signature_key,
+  });
+
+  if (!isValidSignature) {
+    throw new AppError(
+      'Invalid Midtrans notification signature',
+      401,
+      'INVALID_SIGNATURE'
+    );
+  }
+
+  return applyMidtransStatusUpdate({
+    providerOrderId: payload.order_id,
+    grossAmount: payload.gross_amount,
+    transactionStatus: payload.transaction_status,
+    fraudStatus: payload.fraud_status,
+    transactionId: payload.transaction_id,
+    expiryTime: payload.expiry_time,
+  });
+}
+
+async function checkQrisPaymentStatus(idOrOrderId, currentUser) {
+  const payment = await getPaymentById(idOrOrderId, currentUser);
+
+  if (
+    payment.method === 'MIDTRANS_QRIS' &&
+    payment.status === 'PENDING' &&
+    payment.providerOrderId &&
+    midtrans.isMidtransConfigured()
+  ) {
+    const statusResponse = await midtrans.getTransactionStatus(
+      payment.providerOrderId
+    );
+    const updated = await applyMidtransStatusUpdate({
+      providerOrderId: payment.providerOrderId,
+      grossAmount: statusResponse.gross_amount,
+      transactionStatus: statusResponse.transaction_status,
+      fraudStatus: statusResponse.fraud_status,
+      transactionId: statusResponse.transaction_id,
+      expiryTime: statusResponse.expiry_time,
+    });
+    return updated.payment;
+  }
+
+  return payment;
+}
+
 async function listCustomerPayments(customerId, { page = 1, limit = 12, status }) {
   const where = {
     order: { customerId },
@@ -264,6 +603,9 @@ async function getPaymentById(idOrOrderId, currentUser) {
 
 module.exports = {
   simulateOrderPayment,
+  createQrisPayment,
+  handleMidtransNotification,
+  checkQrisPaymentStatus,
   listCustomerPayments,
   listAllPayments,
   getPaymentById,

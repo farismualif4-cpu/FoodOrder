@@ -8,12 +8,27 @@ const { idParamSchema } = require('../validators/common.validator');
 const {
   listPaymentsSchema,
   simulatePaymentSchema,
+  createQrisPaymentSchema,
+  midtransNotificationSchema,
 } = require('../validators/payment.validator');
 
 const router = express.Router();
 
+// Midtrans Sandbox/Production webhook notification (verified via SHA-512 signature_key)
+router.post(
+  '/midtrans/notification',
+  validate(midtransNotificationSchema),
+  paymentController.handleMidtransNotification
+);
+
 router.use(authenticate);
 
+router.post(
+  '/qris',
+  authorize(ROLES.CUSTOMER),
+  validate(createQrisPaymentSchema),
+  paymentController.createQrisPayment
+);
 router.post(
   '/simulate',
   authorize(ROLES.CUSTOMER),
@@ -31,6 +46,11 @@ router.get(
   authorize(ROLES.ADMIN),
   validate(listPaymentsSchema),
   paymentController.getAllPayments
+);
+router.get(
+  '/:id/status',
+  validate(idParamSchema),
+  paymentController.checkPaymentStatus
 );
 router.get('/:id', validate(idParamSchema), paymentController.getPaymentById);
 

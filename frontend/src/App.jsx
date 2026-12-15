@@ -1,5 +1,5 @@
 import { lazy, Suspense } from 'react';
-import { BrowserRouter, Route, Routes } from 'react-router-dom';
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { AuthProvider } from './context/AuthContext';
 import { CartProvider } from './context/CartContext';
 import { ProtectedRoute } from './components/auth/ProtectedRoute';
@@ -85,14 +85,7 @@ export function AppRoutes() {
           <Route path="/register" element={<RegisterPage />} />
           <Route path="/unauthorized" element={<UnauthorizedPage />} />
 
-          <Route
-            path="/customer"
-            element={
-              <ProtectedRoute allowedRoles={[ROLES.CUSTOMER, ROLES.ADMIN]}>
-                <CustomerOrdersPage />
-              </ProtectedRoute>
-            }
-          />
+          <Route path="/customer" element={<Navigate to="/orders" replace />} />
           <Route
             path="/cart"
             element={
@@ -147,7 +140,7 @@ export function AppRoutes() {
           <Route
             path="/owner"
             element={
-              <ProtectedRoute allowedRoles={[ROLES.RESTAURANT_OWNER, ROLES.ADMIN]}>
+              <ProtectedRoute allowedRoles={[ROLES.RESTAURANT_OWNER]}>
                 <OwnerDashboardPage />
               </ProtectedRoute>
             }
@@ -155,7 +148,7 @@ export function AppRoutes() {
           <Route
             path="/owner/restaurants"
             element={
-              <ProtectedRoute allowedRoles={[ROLES.RESTAURANT_OWNER, ROLES.ADMIN]}>
+              <ProtectedRoute allowedRoles={[ROLES.RESTAURANT_OWNER]}>
                 <OwnerRestaurantsPage />
               </ProtectedRoute>
             }
@@ -163,7 +156,7 @@ export function AppRoutes() {
           <Route
             path="/owner/orders"
             element={
-              <ProtectedRoute allowedRoles={[ROLES.RESTAURANT_OWNER, ROLES.ADMIN]}>
+              <ProtectedRoute allowedRoles={[ROLES.RESTAURANT_OWNER]}>
                 <OwnerOrdersPage />
               </ProtectedRoute>
             }
@@ -171,7 +164,7 @@ export function AppRoutes() {
           <Route
             path="/owner/menus/new"
             element={
-              <ProtectedRoute allowedRoles={[ROLES.RESTAURANT_OWNER, ROLES.ADMIN]}>
+              <ProtectedRoute allowedRoles={[ROLES.RESTAURANT_OWNER]}>
                 <AddMenuPage />
               </ProtectedRoute>
             }
@@ -179,7 +172,7 @@ export function AppRoutes() {
           <Route
             path="/owner/menus/:id/edit"
             element={
-              <ProtectedRoute allowedRoles={[ROLES.RESTAURANT_OWNER, ROLES.ADMIN]}>
+              <ProtectedRoute allowedRoles={[ROLES.RESTAURANT_OWNER]}>
                 <EditMenuPage />
               </ProtectedRoute>
             }

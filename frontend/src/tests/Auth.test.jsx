@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { AppRoutes } from '../App';
@@ -101,7 +101,7 @@ describe('Stage 2 Frontend Authentication & RBAC', () => {
     ).toBeInTheDocument();
   });
 
-  test('logs in CUSTOMER, redirects to /customer, and blocks /admin access', async () => {
+  test('logs in CUSTOMER, redirects to /orders, and blocks /admin access', async () => {
     vi.spyOn(authService, 'loginRequest').mockResolvedValue({
       success: true,
       data: {
@@ -234,7 +234,7 @@ describe('Stage 2 Frontend Authentication & RBAC', () => {
     ).toBeInTheDocument();
   });
 
-  test('registers a new customer and redirects to /customer', async () => {
+  test('registers a new customer and redirects to /orders', async () => {
     vi.spyOn(authService, 'registerRequest').mockResolvedValue({
       success: true,
       data: {
@@ -297,5 +297,122 @@ describe('Stage 2 Frontend Authentication & RBAC', () => {
     expect(
       await screen.findByRole('heading', { name: /^Your Cart$/i })
     ).toBeInTheDocument();
+  });
+
+  test('redirects /customer to /orders for authenticated CUSTOMER', async () => {
+    window.sessionStorage.setItem('foodorder_auth_token', 'mock-customer-jwt');
+    vi.spyOn(authService, 'fetchMeRequest').mockResolvedValue({
+      success: true,
+      data: {
+        user: {
+          id: 'u-cust-1',
+          name: 'Sari Customer',
+          email: 'sari@example.com',
+          role: 'CUSTOMER',
+        },
+      },
+    });
+
+    renderWithRouter('/customer');
+
+    expect(
+      await screen.findByRole('heading', { name: /Customer Portal/i })
+    ).toBeInTheDocument();
+  });
+
+  test('prevents ADMIN from viewing /owner when hydrated from session', async () => {
+    window.sessionStorage.setItem('foodorder_auth_token', 'mock-admin-jwt');
+    vi.spyOn(authService, 'fetchMeRequest').mockResolvedValue({
+      success: true,
+      data: {
+        user: {
+          id: 'u-admin-1',
+          name: 'Adi Admin',
+          email: 'admin@example.com',
+          role: 'ADMIN',
+        },
+      },
+    });
+
+    renderWithRouter('/owner');
+
+    expect(
+      await screen.findByRole('heading', { name: /Access Denied/i })
+    ).toBeInTheDocument();
+  });
+
+  test('shows only owner-specific links in RESTAURANT_OWNER sidebar', async () => {
+    window.sessionStorage.setItem('foodorder_auth_token', 'mock-owner-jwt');
+    vi.spyOn(authService, 'fetchMeRequest').mockResolvedValue({
+      success: true,
+      data: {
+        user: {
+          id: 'u-owner-1',
+          name: 'Budi Owner',
+          email: 'budi@example.com',
+          role: 'RESTAURANT_OWNER',
+        },
+      },
+    });
+
+    renderWithRouter('/owner');
+
+    expect(
+      await screen.findByRole('heading', { name: /Restaurant Owner Portal/i })
+    ).toBeInTheDocument();
+
+    const nav = within(
+      screen.getByRole('navigation', { name: /Primary Navigation/i })
+    );
+    expect(nav.getByRole('link', { name: /Overview/i })).toBeInTheDocument();
+    expect(nav.getByRole('link', { name: /Owner Dashboard/i })).toBeInTheDocument();
+    expect(nav.getByRole('link', { name: /Manage Restaurants/i })).toBeInTheDocument();
+    expect(nav.getByRole('link', { name: /Incoming Orders/i })).toBeInTheDocument();
+
+    expect(nav.queryByRole('link', { name: /^Restaurants$/i })).not.toBeInTheDocument();
+    expect(nav.queryByRole('link', { name: /Browse Menus/i })).not.toBeInTheDocument();
+    expect(nav.queryByRole('link', { name: /Add Menu Item/i })).not.toBeInTheDocument();
+    expect(nav.queryByRole('link', { name: /Admin Dashboard/i })).not.toBeInTheDocument();
+    expect(nav.queryByRole('link', { name: /Categories/i })).not.toBeInTheDocument();
+    expect(nav.queryByRole('link', { name: /Shopping Cart/i })).not.toBeInTheDocument();
+    expect(nav.queryByRole('link', { name: /My Orders/i })).not.toBeInTheDocument();
+    expect(nav.queryByRole('link', { name: /Payment History/i })).not.toBeInTheDocument();
+  });
+
+  test('shows only admin-specific links in ADMIN sidebar', async () => {
+    window.sessionStorage.setItem('foodorder_auth_token', 'mock-admin-jwt');
+    vi.spyOn(authService, 'fetchMeRequest').mockResolvedValue({
+      success: true,
+      data: {
+        user: {
+          id: 'u-admin-1',
+          name: 'Adi Admin',
+          email: 'admin@example.com',
+          role: 'ADMIN',
+        },
+      },
+    });
+
+    renderWithRouter('/admin');
+
+    expect(
+      await screen.findByRole('heading', { name: /Admin Portal/i })
+    ).toBeInTheDocument();
+
+    const nav = within(
+      screen.getByRole('navigation', { name: /Primary Navigation/i })
+    );
+    expect(nav.getByRole('link', { name: /Overview/i })).toBeInTheDocument();
+    expect(nav.getByRole('link', { name: /Admin Dashboard/i })).toBeInTheDocument();
+    expect(nav.getByRole('link', { name: /Categories/i })).toBeInTheDocument();
+
+    expect(nav.queryByRole('link', { name: /Owner Dashboard/i })).not.toBeInTheDocument();
+    expect(nav.queryByRole('link', { name: /Manage Restaurants/i })).not.toBeInTheDocument();
+    expect(nav.queryByRole('link', { name: /Incoming Orders/i })).not.toBeInTheDocument();
+    expect(nav.queryByRole('link', { name: /^Restaurants$/i })).not.toBeInTheDocument();
+    expect(nav.queryByRole('link', { name: /Browse Menus/i })).not.toBeInTheDocument();
+    expect(nav.queryByRole('link', { name: /Shopping Cart/i })).not.toBeInTheDocument();
+    expect(nav.queryByRole('link', { name: /My Orders/i })).not.toBeInTheDocument();
+    expect(nav.queryByRole('link', { name: /Payment History/i })).not.toBeInTheDocument();
   });
 });

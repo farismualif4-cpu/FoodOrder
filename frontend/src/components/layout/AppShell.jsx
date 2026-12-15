@@ -8,7 +8,6 @@ import {
   LogIn,
   LogOut,
   Menu,
-  PlusCircle,
   ReceiptText,
   ShieldCheck,
   ShoppingCart,
@@ -24,8 +23,18 @@ import { Button } from '../common/Button';
 
 const portalNavItems = [
   { label: 'Overview', to: '/', icon: UtensilsCrossed, roles: null },
-  { label: 'Restaurants', to: '/restaurants', icon: Store, roles: null },
-  { label: 'Browse Menus', to: '/menus', icon: BookOpen, roles: null },
+  {
+    label: 'Restaurants',
+    to: '/restaurants',
+    icon: Store,
+    guestOrCustomer: true,
+  },
+  {
+    label: 'Browse Menus',
+    to: '/menus',
+    icon: BookOpen,
+    guestOrCustomer: true,
+  },
   {
     label: 'Shopping Cart',
     to: '/cart',
@@ -49,25 +58,19 @@ const portalNavItems = [
     label: 'Owner Dashboard',
     to: '/owner',
     icon: BarChart3,
-    roles: [ROLES.RESTAURANT_OWNER, ROLES.ADMIN],
+    roles: [ROLES.RESTAURANT_OWNER],
   },
   {
     label: 'Manage Restaurants',
     to: '/owner/restaurants',
     icon: Store,
-    roles: [ROLES.RESTAURANT_OWNER, ROLES.ADMIN],
+    roles: [ROLES.RESTAURANT_OWNER],
   },
   {
     label: 'Incoming Orders',
     to: '/owner/orders',
     icon: ClipboardList,
-    roles: [ROLES.RESTAURANT_OWNER, ROLES.ADMIN],
-  },
-  {
-    label: 'Add Menu Item',
-    to: '/owner/menus/new',
-    icon: PlusCircle,
-    roles: [ROLES.RESTAURANT_OWNER, ROLES.ADMIN],
+    roles: [ROLES.RESTAURANT_OWNER],
   },
   {
     label: 'Admin Dashboard',
@@ -93,6 +96,9 @@ export function AppShell({ children }) {
   const currentRole = normalizeRole(user?.role);
 
   const visibleNavItems = portalNavItems.filter((item) => {
+    if (item.guestOrCustomer) {
+      return !isAuthenticated || currentRole === ROLES.CUSTOMER;
+    }
     if (!item.roles) return true;
     if (!isAuthenticated) return false;
     return item.roles.includes(currentRole);

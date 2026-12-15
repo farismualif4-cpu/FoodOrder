@@ -11,6 +11,10 @@ export const PAYMENT_STATUS_META = {
     label: 'Failed',
     className: 'bg-red-100 text-red-700',
   },
+  EXPIRED: {
+    label: 'Expired',
+    className: 'bg-amber-100 text-amber-900',
+  },
   REFUNDED: {
     label: 'Refunded',
     className: 'bg-slate-200 text-slate-700',
@@ -45,6 +49,9 @@ export const PAYMENT_METHOD_OPTIONS = [
 ];
 
 export function formatPaymentMethod(method) {
+  if (method === 'MIDTRANS_QRIS') {
+    return 'QRIS (Midtrans Sandbox)';
+  }
   const match = PAYMENT_METHOD_OPTIONS.find((item) => item.value === method);
   return match ? match.label : method || '-';
 }
