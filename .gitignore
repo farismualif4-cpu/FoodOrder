@@ -26,3 +26,6 @@ Thumbs.db
 
 # Prisma generated client (if custom) & temp
 *.tsbuildinfo
+
+.vercel
+.env*
