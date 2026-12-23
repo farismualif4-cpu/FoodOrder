@@ -1,6 +1,6 @@
 # FoodOrder — 30-Day Sprint Plan & Task Tracker
 
-Dokumen ini merangkum perencanaan sprint selama **30 hari** untuk pengembangan platform **FoodOrder**, lengkap dengan pembagian sprint, story point, label area kerja, deskripsi, subtask, dan status pengerjaan berdasarkan kondisi aktual codebase saat ini (Stage 1–5 selesai, Stage 6 siap dikerjakan).
+Dokumen ini merangkum perencanaan sprint selama **30 hari** untuk pengembangan platform **FoodOrder**, lengkap dengan pembagian sprint, story point, label area kerja, deskripsi, subtask, dan status pengerjaan berdasarkan kondisi aktual codebase saat ini (Stage 1–5, Audit Hardening, Role Navigation, Midtrans Sandbox QRIS, dan Cloudinary Live Setup selesai; tersisa fitur Review/Admin Ops & Deployment Stage 6).
 
 **Keterangan Status:**
 - `[x]` = Sudah dikerjakan dan terverifikasi
@@ -15,8 +15,8 @@ Dokumen ini merangkum perencanaan sprint selama **30 hari** untuk pengembangan p
 | **Sprint 1** | Hari 1–7 | Project Setup, Database Schema, Auth & RBAC (Stage 1 & 2) | 24 | 24 | 0 | Selesai |
 | **Sprint 2** | Hari 8–14 | Restaurant, Category, Menu CRUD & Cloudinary Upload (Stage 3) | 23 | 23 | 0 | Selesai |
 | **Sprint 3** | Hari 15–21 | Shopping Cart, Transactional Checkout & Order Flow (Stage 4) | 24 | 24 | 0 | Selesai |
-| **Sprint 4** | Hari 22–30 | Payment Simulation, Dashboards, Admin Ops, Audit & Deployment (Stage 5 & 6) | 39 | 21 | 18 | Berjalan (Stage 5 Selesai, Stage 6 Tersisa) |
-| **Total** | **30 Hari** | **Full-Stack FoodOrder (Stage 1–6)** | **110** | **92** | **18** | **83.6% Selesai** |
+| **Sprint 4** | Hari 22–30 | Payment, QRIS Midtrans, Dashboards, Hardening & Deployment (Stage 5 & 6) | 55 | 39 | 16 | Berjalan (39/55 SP Selesai) |
+| **Total** | **30 Hari** | **Full-Stack FoodOrder (Stage 1–6)** | **126** | **110** | **16** | **87.3% Selesai** |
 
 ---
 
@@ -192,8 +192,43 @@ Dokumen ini merangkum perencanaan sprint selama **30 hari** untuk pengembangan p
   - [x] Bangun `OwnerDashboardPage.jsx` (BarChart + tabel top menu) dan `AdminDashboardPage.jsx` (AreaChart + breakdown transaksi)
   - [x] Tulis dan jalankan `src/tests/PaymentDashboard.test.jsx` (4 skenario lulus)
 
-### [ ] TASK-404: Fitur Review Pelanggan & Panel Manajemen Penuh Admin (Stage 6)
+### [x] TASK-404: Database Seeder, Audit Hardening & Optimasi Bundle Frontend
+- **Sprint:** Sprint 4 (Hari 26–27)
+- **Story Point:** 5
+- **Label:** `backend` `frontend` `database` `security`
+- **Deskripsi:** Membuat seeder untuk 3 role (`ADMIN`, `RESTAURANT_OWNER`, `CUSTOMER`), memperbaiki temuan audit keamanan & stabilitas (Low-to-High), serta mengoptimalkan bundle Vite dengan `React.lazy` + `manualChunks`.
+- **Subtask:**
+  - [x] Buat `prisma/seed.js` dengan akun demo untuk 3 role, kategori, restoran, dan menu awal
+  - [x] Patch `multer` via `npm audit fix`, aktifkan `trust proxy`, dan perbaiki handler JSON/FK Prisma
+  - [x] Tambahkan `optionalAuthenticate.js` untuk menyembunyikan restoran/menu/kategori non-aktif dari publik
+  - [x] Terapkan atomic conditional update pada simulasi pembayaran dan transaksi `replaceCart`
+  - [x] Terapkan `React.lazy` + `Suspense` dan `manualChunks` di `vite.config.js` (0 chunk-size warning)
+
+### [x] TASK-405: Penyesuaian Navigasi per Role & Konfigurasi Live Cloudinary
+- **Sprint:** Sprint 4 (Hari 27)
+- **Story Point:** 5
+- **Label:** `frontend` `security` `devops` `testing`
+- **Deskripsi:** Merapikan halaman & sidebar agar terpisah ketat per role (`Guest`, `CUSTOMER`, `RESTAURANT_OWNER`, `ADMIN`), menyatukan rute `/customer` -> `/orders`, serta mengonfigurasi kredensial live Cloudinary dan memverifikasi upload gambar.
+- **Subtask:**
+  - [x] Redirect `/customer` ke `/orders` dan batasi seluruh rute `/owner/*` hanya untuk `RESTAURANT_OWNER`
+  - [x] Pisahkan item sidebar di `AppShell.jsx` per role dan tambahkan 4 test guard/navigasi di `Auth.test.jsx`
+  - [x] Konfigurasi `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, dan `CLOUDINARY_API_SECRET` di `backend/.env`
+  - [x] Verifikasi koneksi `cloudinary.api.ping()` dan uji upload/cleanup gambar via `upload.service.js`
+
+### [x] TASK-406: Integrasi Pembayaran QRIS Dinamis (Midtrans Sandbox)
 - **Sprint:** Sprint 4 (Hari 28)
+- **Story Point:** 8
+- **Label:** `backend` `frontend` `database` `security` `testing`
+- **Deskripsi:** Mengintegrasikan pembayaran QRIS dinamis menggunakan Midtrans Core API (Sandbox) dengan verifikasi webhook SHA-512, idempotency, dan tampilan QR code dinamis di frontend sambil mempertahankan mode simulasi.
+- **Subtask:**
+  - [x] Tambah enum `MIDTRANS_QRIS`, status `EXPIRED`, dan kolom QRIS pada `schema.prisma` + migrasi `20261215105400_add_midtrans_qris_payment`
+  - [x] Buat client `config/midtrans.js` (`createQrisCharge`, `getTransactionStatus`, `verifyNotificationSignature`)
+  - [x] Implementasikan endpoint `POST /payments/qris`, webhook `POST /payments/midtrans/notification`, dan `GET /payments/:id/status`
+  - [x] Perbarui `PaymentPage.jsx`, `PaymentResultPage.jsx`, dan `PaymentHistoryPage.jsx` untuk QRIS dinamis & status `EXPIRED`
+  - [x] Tulis dan jalankan `tests/qrisPayment.test.js` (5 skenario) serta 2 test QRIS di `PaymentDashboard.test.jsx`
+
+### [ ] TASK-407: Fitur Review Pelanggan & Panel Manajemen Penuh Admin (Stage 6)
+- **Sprint:** Sprint 4 (Hari 29)
 - **Story Point:** 5
 - **Label:** `backend` `frontend` `testing`
 - **Deskripsi:** Melengkapi fitur inti yang tersisa sebelum rilis produksi: modul ulasan pelanggan (`Review` untuk order berstatus `COMPLETED`) serta antarmuka Admin untuk mengelola user (`isActive` / role), memantau seluruh restoran, dan memonitor seluruh order.
@@ -204,25 +239,24 @@ Dokumen ini merangkum perencanaan sprint selama **30 hari** untuk pengembangan p
   - [ ] Tambahkan form & daftar ulasan pada `OrderDetailPage.jsx` dan `RestaurantDetailPage.jsx`
   - [ ] Tambahkan unit & integration test backend/frontend untuk fitur Review dan Admin management
 
-### [ ] TASK-405: Optimasi Bundle Frontend & Audit Keamanan (Stage 6)
-- **Sprint:** Sprint 4 (Hari 29)
-- **Story Point:** 5
-- **Label:** `frontend` `backend` `security`
-- **Deskripsi:** Mengoptimalkan ukuran chunk build Vite (saat ini warning `859.21 kB` karena bundle Recharts) dengan code-splitting, serta melakukan audit keamanan menyeluruh terhadap seluruh endpoint, rate limiter, CORS, header HTTP, dan validasi ownership.
+### [ ] TASK-408: Audit Keamanan Final & Dokumentasi API (Stage 6)
+- **Sprint:** Sprint 4 (Hari 29–30)
+- **Story Point:** 3
+- **Label:** `backend` `frontend` `security` `docs`
+- **Deskripsi:** Melakukan audit keamanan final menjelang rilis produksi (termasuk dependency audit `zod` / `npm audit`, validasi endpoint baru QRIS, rate limiter, CORS, dan dokumentasi API lengkap).
 - **Subtask:**
-  - [ ] Terapkan `React.lazy` + `Suspense` atau `manualChunks` di `vite.config.js` agar chunk JS di bawah 500 kB
-  - [ ] Audit seluruh endpoint untuk memastikan tidak ada kebocoran `passwordHash`, bypass ownership, atau trust input sensitif
-  - [ ] Jalankan `npm audit` pada backend & frontend serta perbaiki kerentanan kritis bila ada
-  - [ ] Lengkapi dokumentasi API final di `docs/api.md`
+  - [ ] Audit ulang seluruh endpoint untuk memastikan tidak ada kebocoran secret/credential, bypass ownership, atau trust input sensitif
+  - [ ] Jalankan `npm audit` pada backend & frontend serta evaluasi upgrade kerentanan yang tersisa
+  - [ ] Lengkapi dokumentasi API final (termasuk endpoint QRIS & Review) di `docs/api.md`
 
-### [ ] TASK-406: End-to-End Verification & Deployment Production (Stage 6)
+### [ ] TASK-409: End-to-End Verification & Deployment Production (Stage 6)
 - **Sprint:** Sprint 4 (Hari 30)
 - **Story Point:** 8
 - **Label:** `devops` `testing` `docs`
-- **Deskripsi:** Menyiapkan konfigurasi deployment produksi untuk **Frontend (Vercel)**, **Backend (Render)**, **Database (Neon PostgreSQL)**, dan **Media Storage (Cloudinary)**, memverifikasi seluruh test suite & smoke test produksi.
+- **Deskripsi:** Menyiapkan konfigurasi deployment produksi untuk **Frontend (Vercel)**, **Backend (Render)**, **Database (Neon PostgreSQL)**, **Media Storage (Cloudinary)**, dan aktivasi merchant **Midtrans**, serta memverifikasi seluruh test suite & smoke test produksi.
 - **Subtask:**
   - [ ] Siapkan konfigurasi `vercel.json` (SPA rewrite) dan `render.yaml` / build & start command
-  - [ ] Konfigurasi environment variables produksi (Neon `DATABASE_URL`, `JWT_SECRET`, `CORS_ORIGIN`, `CLOUDINARY_*`)
+  - [ ] Konfigurasi environment variables produksi (Neon `DATABASE_URL`, `JWT_SECRET`, `CORS_ORIGIN`, `CLOUDINARY_*`, `MIDTRANS_*`)
   - [ ] Jalankan `prisma migrate deploy` dan seed akun awal (`ADMIN`) bila diperlukan di environment produksi
   - [ ] Verifikasi final `npm.cmd run lint`, `npm.cmd test`, `npm.cmd run build`, dan smoke test live URL
   - [ ] Push rilis final ke GitHub dan dokumentasikan panduan deployment di `docs/deployment.md`
